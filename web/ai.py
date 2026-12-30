@@ -39,7 +39,7 @@ log = logging.getLogger(__name__)
 
 # Seconds: before another model joins in, before giving up, and how long a
 # model that was too busy or too slow is left alone.
-WAIT, LIMIT, REST = 2.5, 40, 300
+WAIT, LIMIT, REST = 2.5, 25, 300
 _resting = {}
 
 

@@ -195,13 +195,14 @@ if (ask && panel) {
     const store = () => { try { sessionStorage.setItem("chat", JSON.stringify(past.slice(-14))); } catch { /* Private mode. */ } };
     const toEnd = () => { chat.scrollTop = chat.scrollHeight; };
 
-    /* Shows links, bold words and lists. Everything else is plain text. */
+    /* Shows links, bold and slanted words and lists. Everything else is plain text. */
     const inline = (text) => {
-        const parts = [], pattern = /\[([^\]\n]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)|\*\*([^*\n]+)\*\*/g;
+        const parts = [], pattern = /\[([^\]\n]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)|\*\*([^*\n]+)\*\*|\*([^*\s](?:[^*\n]*[^*\s])?)\*/g;
         let from = 0;
         for (const found of text.matchAll(pattern)) {
             parts.push(text.slice(from, found.index));
             if (found[3]) parts.push(make("b", {}, found[3]));
+            else if (found[4]) parts.push(make("em", {}, found[4]));
             else if (found[2].startsWith("//")) parts.push(found[1]);
             else parts.push(make("a", found[2].startsWith("/") ? { href: found[2] } : { href: found[2], target: "_blank", rel: "noopener nofollow" }, found[1]));
             from = found.index + found[0].length;

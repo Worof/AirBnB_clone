@@ -81,8 +81,9 @@ def weather(town, start=None, end=None):
                      **where, daily=daily,
                      start_date=(start - timedelta(days=back)).isoformat(),
                      end_date=(end - timedelta(days=back)).isoformat())
-        answer["kind"] = "It is too early for a forecast. This is what it " \
-            "was like at the same time of year before."
+        answer["kind"] = "It is too early for a forecast. This is how it " \
+            "was on these days in {}, one year only and not an average. " \
+            "Say so.".format((start - timedelta(days=back)).year)
     if not data or not data.get("daily"):
         return {"error": "The weather service didn't answer."}
     if start == today and data.get("current"):
