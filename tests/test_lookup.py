@@ -39,19 +39,25 @@ class TestLookup(unittest.TestCase):
             "url": "https://en.wikivoyage.org/wiki/Alexandria"})
 
     def test_districts(self):
-        pages = {"Cairo": "[[Cairo/Old Cairo|Old]] [[Cairo/Old Cairo]]",
-                 "Cairo/Old Cairo": PAGE}
+        """The guide sends Lagos on to Lagos City."""
+        old, island = "Lagos City/Old Town", "Lagos City/Island"
+        pages = {"Lagos": "[[{0}|Old]] [[{0}]] [[{1}]]".format(old, island),
+                 old: PAGE, island: "{{see | name=Beach | content=A long "
+                 "beach with palm trees and food. }}"}
 
         def fetch(address, **wanted):
             title = wanted["titles"]
-            return {"query": {"pages": [{"title": title, "revisions": [
-                {"slots": {"main": {"content": pages[title]}}}]}]}}
+            return {"query": {"pages": [{
+                "title": "Lagos City" if title == "Lagos" else title,
+                "revisions": [{"slots": {"main": {
+                    "content": pages[title]}}}]}]}}
 
         with patch.object(lookup, "fetch", fetch):
-            found = lookup.things_to_do("Cairo")
-        self.assertEqual(len(found), 3)
-        self.assertEqual(found[0]["area"], "Old Cairo")
-        self.assertTrue(found[0]["url"].endswith("/Cairo/Old_Cairo"))
+            found = lookup.things_to_do("Lagos")
+        self.assertEqual([i["name"] for i in found], [
+            "Citadel of Qaitbay", "Beach", "Bus ride", "Never ends"])
+        self.assertEqual(found[0]["area"], "Old Town")
+        self.assertTrue(found[0]["url"].endswith("/Lagos_City/Old_Town"))
 
     def weather(self, start, end):
         """Asks for the weather and returns it with the last request."""

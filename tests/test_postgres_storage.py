@@ -22,6 +22,7 @@ from models.state import State
 from models.user import User
 
 URL = os.environ.get("TEST_DATABASE_URL")
+FILES = len(list(setup_db.FOLDER.glob("*.sql")))
 
 
 @unittest.skipUnless(URL, "TEST_DATABASE_URL is not set")
@@ -32,7 +33,7 @@ class TestPostgresStorage(unittest.TestCase):
         with psycopg.connect(URL) as connection:
             connection.execute(
                 "drop schema public cascade; create schema public")
-        self.assertEqual(len(setup_db.migrate(URL)), 5)
+        self.assertEqual(len(setup_db.migrate(URL)), FILES)
         self.storage = PostgresStorage(URL)
         change = patch.object(models, "storage", self.storage)
         change.start()
@@ -108,7 +109,7 @@ class TestPostgresStorage(unittest.TestCase):
             for name in ("001_tables", "002_first_listings"):
                 connection.execute(
                     (folder / (name + ".sql")).read_text("utf-8"))
-        self.assertEqual(len(setup_db.migrate(URL)), 5)
+        self.assertEqual(len(setup_db.migrate(URL)), FILES)
         self.assertEqual(len([k for k in self.stored()
                               if k.startswith("Place.")]), 12)
 

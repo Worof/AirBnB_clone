@@ -147,9 +147,9 @@ def _add_part(calls, part):
 def ask(services, system, question, tools=None, longest=1200):
     """Asks one question and returns the text of the answer."""
     message = None
-    for piece in stream(services, [{"role": "system", "content": system},
-                                 {"role": "user", "content": question}],
-                        tools, longest):
+    messages = [{"role": "system", "content": system},
+                {"role": "user", "content": question}]
+    for piece in stream(services, messages, tools, longest):
         message = piece
     return message["content"]
 

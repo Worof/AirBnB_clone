@@ -12,7 +12,9 @@ import re
 import time
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
+from itertools import zip_longest
 
 AGENT = "hbnb-demo/1.0 (https://github.com/Worof/AirBnB_clone)"
 GUIDE = "https://en.wikivoyage.org/"
@@ -102,34 +104,38 @@ def weather(town, start=None, end=None):
 
 def things_to_do(town):
     """Returns the places that Wikivoyage lists for a town."""
-    pages = _guide_pages([town])
-    listed = [i for page in pages for i in listings(*page)]
-    # Big cities have a page for each district.
+    page = _guide_page(town)
+    if not page:
+        return []
+    title, text = page
+    groups = [listings(title, text)]
+    # Big cities have a page for each district. The guide may know the town
+    # by another name, so its own title counts.
     parts = list(dict.fromkeys(re.findall(
-        r"\[\[(" + re.escape(town) + r"/[^\]|#]+)", "".join(
-            text for _, text in pages))))
-    if parts and len([i for i in listed if i["kind"] == "see"]) < 12:
-        # One request each: a single answer holds only so much text.
-        for part in parts[:5]:
-            listed += [i for page in _guide_pages([part])
-                       for i in listings(*page)]
+        r"\[\[(" + re.escape(title) + r"/[^\]|#]+)", text)))[:10]
+    if parts and len([i for i in groups[0] if i["kind"] == "see"]) < 12:
+        with ThreadPoolExecutor(5) as pool:
+            groups += [listings(*found) for found in
+                       pool.map(_guide_page, parts) if found]
+    # One from each district in turn, so that none crowds out the others.
     unique = {}
-    for item in listed:
-        unique.setdefault(item["name"].lower(), item)
+    for turn in zip_longest(*groups):
+        for item in turn:
+            if item:
+                unique.setdefault(item["name"].lower(), item)
     return list(unique.values())
 
 
-def _guide_pages(titles):
-    """Returns the titles and texts of pages in the guide."""
+def _guide_page(title):
+    """Returns the title and the source of a page in the guide."""
     data = fetch(GUIDE + "w/api.php", action="query", prop="revisions",
                  rvprop="content", rvslots="main", redirects=1,
-                 titles="|".join(titles), format="json", formatversion=2)
-    pages = []
+                 titles=title, format="json", formatversion=2)
     for page in ((data or {}).get("query") or {}).get("pages", []):
         if page.get("revisions"):
-            pages.append((page["title"], page["revisions"][0]["slots"][
-                "main"]["content"]))
-    return pages
+            return page["title"], page["revisions"][0]["slots"]["main"][
+                "content"]
+    return None
 
 
 def listings(title, text):
