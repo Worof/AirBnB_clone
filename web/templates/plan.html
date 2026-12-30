@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Trip planner | hbnb{% endblock %}
-{% block description %}Five agents check dates, pick a place, search the web and write a day-by-day schedule.{% endblock %}
+{% block description %}Five agents check dates, pick a place, read a travel guide and write a day-by-day schedule.{% endblock %}
 {% block robots %}{% endblock %}
 {% block content %}
 {% set user = me() %}
@@ -20,7 +20,7 @@
     </div>
     <div>
         <ol class="agents" aria-live="polite">
-            {% for id, name, job in [("calendar", "Calendar agent", "Finds places that are free, and moves the dates if it must"), ("scout", "Stay scout", "Picks the places that suit you"), ("guide", "Local guide", "Searches the web for things to do"), ("budget", "Budget agent", "Adds it all up"), ("coordinator", "Coordinator", "Turns it into a schedule")] %}
+            {% for id, name, job in [("calendar", "Calendar agent", "Finds places that are free, and moves the dates if it must"), ("scout", "Stay scout", "Picks the places that suit you"), ("guide", "Local guide", "Picks things to do from a travel guide"), ("budget", "Budget agent", "Adds it all up"), ("coordinator", "Coordinator", "Turns it into a schedule")] %}
             <li data-agent="{{ id }}"><img src="/art/agent-{{ id }}.svg" alt="" width="64" height="64"><div><b>{{ name }}</b><p>{{ job }}</p></div></li>
             {% endfor %}
         </ol>

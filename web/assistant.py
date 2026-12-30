@@ -5,7 +5,7 @@ from datetime import date
 import psycopg
 from flask import (Blueprint, Response, request, stream_with_context)
 from werkzeug.datastructures import MultiDict
-from web import ai, catalog, db, security
+from web import ai, catalog, db, lookup, security
 from web.accounts import current_user
 from web.forms import as_date, as_number
 from web.stays import problem, quote
@@ -25,14 +25,16 @@ What you do
 around them.
 - Look places up with search_stays and stay_details. Never invent a place, \
 a price, a rating or a free date: if a tool didn't say it, you don't know it.
-- Search the web for things the site can't know: the weather, opening hours, \
-events, transport, neighbourhoods. Say when something may have changed.
+- Look online for what the site can't know: weather for the weather, \
+things_to_do for sights, food and activities, and look_up (or a web search, \
+if you have one) for the rest. Say when something may have changed, and say \
+so plainly when you couldn't find it.
 
 How you answer
 - In the language and dialect the person writes in, briefly and plainly.
 - Name a place as a link, exactly like [its name](/places/its-id).
 - For facts from the web, link the page you found: [site name](https://...). \
-Only link pages that were in your search results.
+Only link pages that your tools returned.
 - You can't book or cancel. Give the link and say what to press.
 - If dates, guests or budget are missing and matter, ask for them once, or \
 state what you assumed.
@@ -78,8 +80,44 @@ TOOLS = [
             "check_out": {"type": "string", "description": "YYYY-MM-DD"},
             "guests": {"type": "integer"},
         }, "required": ["id"]}}},
+    {"type": "function", "function": {
+        "name": "weather",
+        "description": "The weather in a town now and on given dates. For "
+                       "dates far ahead it says what it was like at that "
+                       "time of year before.",
+        "parameters": {"type": "object", "properties": {
+            "town": {"type": "string",
+                     "description": "Only the name, in English"},
+            "from": {"type": "string", "description": "YYYY-MM-DD"},
+            "to": {"type": "string", "description": "YYYY-MM-DD"},
+        }, "required": ["town"]}}},
+    {"type": "function", "function": {
+        "name": "things_to_do",
+        "description": "Sights, activities, restaurants and bars in a town, "
+                       "with prices and hours, from the Wikivoyage travel "
+                       "guide.",
+        "parameters": {"type": "object", "properties": {
+            "town": {"type": "string",
+                     "description": "Only the name, in English"},
+            "kind": {"type": "string", "enum": list(lookup.KINDS)},
+            "word": {"type": "string",
+                     "description": "Only places that mention this word"},
+        }, "required": ["town"]}}},
+    {"type": "function", "function": {
+        "name": "look_up",
+        "description": "Searches Wikipedia for a place, a subject or an "
+                       "event.",
+        "parameters": {"type": "object", "properties": {
+            "question": {"type": "string", "description":
+                         "A few words, in English"},
+        }, "required": ["question"]}}},
     ai.WEB_SEARCH,
 ]
+STATUS = {"search_stays": "Searching the listings",
+          "stay_details": "Checking dates and prices",
+          "weather": "Checking the weather",
+          "things_to_do": "Reading the travel guide",
+          "look_up": "Looking it up online"}
 
 
 def search_stays(wanted):
@@ -143,6 +181,26 @@ def stay_details(wanted):
     return answer
 
 
+def guide(wanted):
+    """Finds things to do in the travel guide."""
+    found = lookup.things_to_do(str(wanted.get("town") or "")[:60])
+    if wanted.get("kind") in lookup.KINDS:
+        found = [i for i in found if i["kind"] == wanted["kind"]]
+    word = str(wanted.get("word") or "").lower()
+    some = [i for i in found if word in " ".join(
+        (i["name"], i["area"], i["about"])).lower()]
+    if not found:
+        return {"error": "The travel guide has nothing for that."}
+    return {"places": (some or found)[:15]}
+
+
+def forecast(wanted):
+    """Finds the weather."""
+    return lookup.weather(str(wanted.get("town") or "")[:60],
+                          as_date(wanted.get("from")),
+                          as_date(wanted.get("to")))
+
+
 def use_tool(call):
     """Runs a tool for the model and returns its result as text."""
     try:
@@ -150,7 +208,10 @@ def use_tool(call):
         if not isinstance(wanted, dict):
             raise ValueError
         result = {"search_stays": search_stays,
-                  "stay_details": stay_details}[call["name"]](wanted)
+                  "stay_details": stay_details, "things_to_do": guide,
+                  "weather": forecast, "look_up": lambda asked:
+                  lookup.look_up(str(asked["question"]))}[
+                      call["name"]](wanted)
     except (ValueError, TypeError, KeyError):
         result = {"error": "That request couldn't be read."}
     return json.dumps(result, ensure_ascii=False, default=str)
@@ -205,6 +266,15 @@ def chat():
                     headers={"X-Accel-Buffering": "no"})
 
 
+def as_sent(call):
+    """Writes a tool call the way the model sent it."""
+    sent = {"id": call["id"], "type": "function", "function": {
+        "name": call["name"], "arguments": call["arguments"]}}
+    if call.get("extra_content"):
+        sent["extra_content"] = call["extra_content"]
+    return sent
+
+
 def answer(messages, secret):
     """Lets the model use its tools until it has an answer."""
     text = ""
@@ -226,14 +296,9 @@ def answer(messages, secret):
                 yield ai.line(text="\n\n")
             messages.append({
                 "role": "assistant", "content": message["content"] or None,
-                "tool_calls": [{"id": c["id"], "type": "function",
-                                "function": {"name": c["name"],
-                                             "arguments": c["arguments"]}}
-                               for c in message["tool_calls"]]})
-            for call in message["tool_calls"][:6]:
-                yield ai.line(status="Searching the listings"
-                              if call["name"] == "search_stays"
-                              else "Checking dates and prices")
+                "tool_calls": [as_sent(c) for c in message["tool_calls"]]})
+            for call in message["tool_calls"]:
+                yield ai.line(status=STATUS.get(call["name"], "Thinking"))
                 messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": use_tool(call)})
         cards = cards_for(text)

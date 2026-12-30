@@ -17,7 +17,7 @@ from unittest.mock import patch
 import psycopg
 from PIL import Image
 import setup_db
-from web import ai, create_app, planner
+from web import ai, create_app, lookup, planner
 
 URL = os.environ.get("TEST_DATABASE_URL")
 PLACE = "/places/50000000-0000-4000-8000-0000000000"
@@ -28,6 +28,16 @@ PASSWORD = "correct horse battery"
 def day(offset):
     """Returns a date from today, as text."""
     return (date.today() + timedelta(days=offset)).isoformat()
+
+
+GUIDE = [{"kind": kind, "name": name, "area": area, "price": price,
+          "about": "Known for its {}. More text.".format(name.lower()),
+          "hours": "", "url": "https://en.wikivoyage.org/wiki/Cairo"}
+         for kind, name, area, price in (
+             ("see", "Museum", "Centre", "EGP 200"),
+             ("do", "Walk", "Old town", ""), ("see", "Balloon", "Sky", ""),
+             ("eat", "Koshary", "Centre", "EGP 50"),
+             ("eat", "Falafel", "Old town", ""))]
 
 
 class FakeModel(BaseHTTPRequestHandler):
@@ -442,6 +452,8 @@ class TestAI(Site):
                     server.server_port)),
                 patch.object(ai, "MODELS", ["first", "second"]),
                 patch.object(ai.log, "disabled", True),
+                patch.object(lookup, "things_to_do",
+                             lambda town: [dict(i) for i in GUIDE]),
                 patch.dict("os.environ", AI_GATEWAY_API_KEY="x",
                            no_proxy="127.0.0.1")):
             change.start()
@@ -524,9 +536,11 @@ class TestAI(Site):
                                 {"id": places[-1]["id"], "reason": "Nice"}]}
         elif "local guide" in system:
             answer = {"ideas": [
-                {"name": "Museum", "cost": 10, "url": "javascript:x"},
-                {"name": "Walk", "cost": 0, "url": "https://example.com"},
-                {"name": "Balloon", "cost": 900}, "nonsense"]}
+                {"number": {i["name"]: i["number"] for i in json.loads(
+                    question)["list"]}[name], "cost": cost, "url": "x"}
+                for name, cost in (("Museum", 10), ("Walk", 0),
+                                   ("Balloon", 900))] + [
+                    "nonsense", {"number": 99}, {"number": 0}]}
         else:
             first = json.loads(question)["dates"][0]
             answer = {"days": [{"date": first, "title": "Day", "parts": [
@@ -536,6 +550,48 @@ class TestAI(Site):
                 {"time": "Evening", "idea": 2}, {"time": "Evening",
                                                  "idea": 42}]}]}
         return 200, [{"content": "Sure! " + json.dumps(answer)}]
+
+    def test_planner_without_a_model(self):
+        FakeModel.script = lambda body: (500, [])
+        client = self.member()
+        address = self.plan(client)[-1]["trip"]
+        (plan,), = self.sql("select plan from trips")
+        names = [p["name"] for d in plan["days"] for p in d["parts"]]
+        self.assertEqual(sorted(names), sorted(i["name"] for i in GUIDE))
+        self.assertEqual(plan["days"][0]["parts"][-1]["time"], "Evening")
+        self.assertIn("Listed price: EGP 50", client.get(address).text)
+
+    def test_gemini_comes_first(self):
+        FakeModel.script = lambda body: (200, [{"content": "Hi"}])
+        with patch.object(ai, "GEMINI_URL", ai.URL + "gemini"), \
+                patch.object(ai, "GEMINI_MODELS", ["gemini"]), \
+                patch.dict("os.environ", GEMINI_API_KEY="k"):
+            self.assertIn({"text": "Hi"}, self.chat())
+        self.assertEqual(FakeModel.calls[0]["model"], "gemini")
+        self.assertNotIn(ai.WEB_SEARCH, FakeModel.calls[0]["tools"])
+
+    def test_signed_calls_without_numbers(self):
+        """Gemini leaves out the index and wants its signature back."""
+        signed = {"google": {"thought_signature": "abc"}}
+
+        def script(body):
+            if body["messages"][-1]["role"] == "tool":
+                return 200, [{"content": "Sunny"}]
+            return 200, [{"tool_calls": [
+                {"id": "a", "extra_content": signed, "function": {
+                    "name": "weather", "arguments": '{"town": "Cairo"}'}},
+                {"id": "b", "function": {
+                    "name": "things_to_do", "arguments":
+                        '{"town": "Cairo", "kind": "eat"}'}}]}]
+
+        FakeModel.script = script
+        with patch.object(lookup, "weather", return_value={"days": []}):
+            self.assertIn({"text": "Sunny"}, self.chat())
+        sent = FakeModel.calls[1]["messages"]
+        self.assertEqual(sent[-3]["tool_calls"][0]["extra_content"], signed)
+        self.assertEqual([m["tool_call_id"] for m in sent[-2:]], ["a", "b"])
+        self.assertEqual([p["name"] for p in json.loads(
+            sent[-1]["content"])["places"]], ["Koshary", "Falafel"])
 
     def test_planner(self):
         FakeModel.script = self.agents
@@ -554,7 +610,7 @@ class TestAI(Site):
                          ["Walk"])
         page = client.get(address)
         self.assertEqual(page.status_code, 200)
-        self.assertNotIn("javascript:", page.text)
+        self.assertIn("en.wikivoyage.org/wiki/Cairo", page.text)
         self.assertIn("BEGIN:VEVENT", client.get(address + ".ics").text)
         self.assertEqual(self.member("b@example.com").get(
             address).status_code, 404)

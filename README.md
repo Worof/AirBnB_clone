@@ -24,7 +24,7 @@ are labelled "Sample review".
 | --- | --- | --- |
 | Calendar agent | Finds what's free, and moves the dates if it must | Reads the bookings |
 | Stay scout | Picks the places that suit the wishes | Language model |
-| Local guide | Collects things to do, at the same time as the others | Language model with web search |
+| Local guide | Picks things to do from Wikivoyage, at the same time as the others | Language model |
 | Budget agent | Adds everything up | Arithmetic |
 | Coordinator | Turns it into a daily schedule | Language model, checked by code |
 
@@ -52,8 +52,9 @@ python3 setup_db.py
 python3 app.py    # http://127.0.0.1:5000
 ```
 
-The assistant and the planner need a key from Vercel's AI Gateway in
-`AI_GATEWAY_API_KEY`. Everything else works without it.
+The assistant needs a free Gemini key from https://aistudio.google.com/apikey
+in `GEMINI_API_KEY`, or one from Vercel's AI Gateway in `AI_GATEWAY_API_KEY`.
+Everything else works without it. The planner then chooses by simple rules.
 
 The console also works alone, without a database or packages: `./console.py`
 then keeps its data in `file.json`.
@@ -81,10 +82,13 @@ database, so they skip that step.
 
 - The database is Neon Postgres, connected under **Storage**. Vercel passes
   its address as `DATABASE_URL`.
-- The AI models run through Vercel's AI Gateway. The project signs in by
-  itself, so there is no key. `AI_MODELS` can name other models, best first.
-- Daily limits in `web/assistant.py` and `web/planner.py` keep the AI within
-  the free credit.
+- The AI models are Google's Gemini, with the key in `GEMINI_API_KEY`. If
+  they don't answer, Vercel's AI Gateway is next, which needs a card on the
+  Vercel account. `GEMINI_MODELS` and `AI_MODELS` can name other models.
+- The weather, the travel guide and the encyclopedia are Open-Meteo,
+  Wikivoyage and Wikipedia. They need no key.
+- Daily limits in `web/assistant.py` and `web/planner.py` keep the AI use
+  small.
 
 ### Manage the live data
 

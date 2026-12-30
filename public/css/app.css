@@ -90,8 +90,8 @@ legend { font-size: 18px; font-weight: 600; padding: 0; margin-bottom: 8px; }
 .hero .wrap { padding-bottom: 28px; }
 .hero h1 { font-size: clamp(38px, 5.4vw, 66px); font-weight: 800; max-width: 22ch; }
 .hero p { font-size: 20px; margin-bottom: 24px; }
-.street { overflow-x: auto; scrollbar-color: var(--lagoon) transparent; background: linear-gradient(transparent calc(100% - 92px), var(--ink) 0); }
-.street ul { display: flex; align-items: flex-end; gap: 10px; width: max-content; margin: 0; padding: 16px 24px 0; list-style: none; }
+.street { overflow-x: auto; scrollbar-color: var(--lagoon) var(--ink); background: linear-gradient(var(--sky) 50%, var(--ink) 0); }
+.street ul { display: flex; align-items: flex-end; gap: 10px; width: max-content; min-width: 100%; margin: 0; padding: 16px 24px 0; list-style: none; background: linear-gradient(var(--sky) calc(100% - 92px), var(--ink) 0); }
 .street img { height: 300px; width: auto; max-width: none; }
 .street a { display: block; color: #fff; text-decoration: none; }
 .street a img { transform-origin: bottom; transition: transform .18s; }

@@ -23,11 +23,11 @@
     <ol class="days">
     {% for day in plan.days %}
         <li><h3>{{ day.day.strftime("%A") }} <small>{{ day.day | day }}</small></h3>{% if day.title %}<p class="theme">{{ day.title }}</p>{% endif %}
-            {% if day.parts %}<dl>{% for part in day.parts %}<div class="{{ part.time | lower }}"><dt>{{ part.time }}</dt><dd><b>{% if part.url %}<a href="{{ part.url }}" rel="noopener nofollow" target="_blank">{{ part.name }}</a>{% else %}{{ part.name }}{% endif %}</b>{% if part.area %}, {{ part.area }}{% endif %}<br>{{ part.about }}{% if part.tip %} {{ part.tip }}{% endif %}<br><span class="hint">{{ "About $%s a person" | format(part.cost) if part.cost else "Free or not listed" }}</span></dd></div>{% endfor %}</dl>{% else %}<p>A free day.</p>{% endif %}</li>
+            {% if day.parts %}<dl>{% for part in day.parts %}<div class="{{ part.time | lower }}"><dt>{{ part.time }}</dt><dd><b>{% if part.url %}<a href="{{ part.url }}" rel="noopener nofollow" target="_blank">{{ part.name }}</a>{% else %}{{ part.name }}{% endif %}</b>{% if part.area %}, {{ part.area }}{% endif %}<br>{{ part.about }}{% if part.tip %} {{ part.tip }}{% endif %}<br><span class="hint">{% if part.cost %}About ${{ part.cost }} a person{% elif part.price %}Listed price: {{ part.price }}{% else %}Free, or no price listed{% endif %}</span></dd></div>{% endfor %}</dl>{% else %}<p>A free day.</p>{% endif %}</li>
     {% endfor %}
     </ol>
     <dl class="sums"><div><dt>{{ best.name }}</dt><dd>${{ "{:,}".format(best.price.total) }}</dd></div><div><dt>Things to do, estimated for {{ plan.guests | count("guest") }}</dt><dd>${{ "{:,}".format(plan.spending) }}</dd></div><div class="total"><dt>Together, out of ${{ "{:,}".format(plan.budget) }}</dt><dd>${{ "{:,}".format(best.price.total + plan.spending) }}</dd></div></dl>
-    <p class="hint">The ideas and costs come from a web search by AI. Check opening hours and prices before you go.</p>
+    <p class="hint">Things to do come from <a href="https://en.wikivoyage.org/wiki/{{ plan.town | urlencode }}" rel="noopener" target="_blank">Wikivoyage</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener" target="_blank">CC BY-SA 4.0</a>), shortened. Costs are rough guesses. Check hours and prices before you go.</p>
     {% else %}<p>The local guide couldn't find ideas this time, so the days are open. <a href="/plan">Make another plan</a> to try again.</p>{% endif %}
 </div>
 {% endblock %}

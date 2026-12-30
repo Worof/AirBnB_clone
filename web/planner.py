@@ -3,11 +3,13 @@
 - The calendar agent finds the places that are free on the chosen dates, or
   the closest dates that work. It reads the bookings, so it can't guess.
 - The stay scout (a language model) picks the places that suit the wishes.
-- The local guide (a language model with web search) collects things to do.
+- The local guide (a language model) picks things to do from the Wikivoyage
+  travel guide, so every one of them exists.
 - The budget agent adds everything up.
 - The coordinator (a language model) turns it all into a daily schedule,
   and the code checks its work before anyone sees it.
 
+If no model answers, simple rules do the choosing and the plan is still made.
 The guide works at the same time as the others. The page shows each agent's
 progress as it happens.
 """
@@ -21,7 +23,7 @@ from flask import (Blueprint, Response, abort, current_app, g, redirect,
                    render_template, request, stream_with_context)
 from psycopg.types.json import Jsonb
 from werkzeug.datastructures import MultiDict
-from web import ai, catalog, db, security
+from web import ai, catalog, db, lookup, security
 from web.accounts import current_user, signed_in
 from web.assistant import card_photo
 from web.forms import Form, as_date, as_ids
@@ -126,40 +128,74 @@ def scout_agent(secret, trip, places, start, end):
 
 
 def guide_agent(secret, trip):
-    """Collects things to do, with the pages they were found on."""
-    answer = ai.ask_json(
-        secret, "You are a local guide. Search the web for things to do, "
-        "then list {} varied ideas in the town: sights, food, nature, "
-        "culture. Use only what the search results say. cost is a guess "
-        "in US dollars per person, 0 if free. url is the page where you "
-        "found it. Leave out anything illegal or dangerous. ".format(
-            min(14, trip["nights"] * 3 + 3)) + RULES +
-        ' Format: {"ideas": [{"name": "...", "area": "...", "about": '
-        '"one sentence", "best_time": "Morning|Afternoon|Evening", '
-        '"cost": 0, "url": "https://..."}]}',
-        "Town: {}. Month: {:%B %Y}. Guests: {}. Wishes: {}".format(
-            trip["town"], trip["check_in"], trip["guests"],
-            trip["wishes"] or "none"),
-        tools=[ai.WEB_SEARCH], longest=3000)
-    ideas = []
-    for idea in answer.get("ideas", []):
-        if not isinstance(idea, dict) or not idea.get("name"):
+    """Picks things to do from the travel guide."""
+    listed = lookup.things_to_do(trip["town"])
+    wanted = [w for w in re.findall(r"\w{4,}", trip["wishes"].lower())]
+
+    def suits(item):
+        """Counts the words of the wishes that a place mentions."""
+        text = " ".join((item["name"], item["area"], item["about"])).lower()
+        return sum(word.rstrip("s") in text for word in wanted)
+
+    listed.sort(key=suits, reverse=True)
+    sights = [i for i in listed if i["kind"] in ("see", "do")][:40]
+    listed = sights + [i for i in listed if i["kind"] == "eat"][:12]
+    many = min(14, trip["nights"] * 3 + 1)
+    picks = []
+    try:
+        if listed:
+            answer = ai.ask_json(
+                secret, "You are a local guide. Pick {} varied things from "
+                "the list that suit the guests, by number: sights, "
+                "activities and somewhere to eat. Use only what the list "
+                "says. about is one plain sentence. cost is a guess in US "
+                "dollars per person for a visitor, 0 if it's free. ".format(
+                    many) + RULES + ' Format: {"ideas": [{"number": 0, '
+                '"about": "...", "best_time": "Morning|Afternoon|Evening", '
+                '"cost": 0}]}',
+                json.dumps({
+                    "town": trip["town"],
+                    "month": "{:%B %Y}".format(trip["check_in"]),
+                    "guests": trip["guests"], "wishes": trip["wishes"],
+                    "list": [dict(number=n, **{k: i[k] for k in (
+                        "kind", "name", "area", "about", "price", "hours")})
+                        for n, i in enumerate(listed)]}, ensure_ascii=False),
+                longest=2500)
+            picks = answer.get("ideas")
+    except ai.AIError:
+        pass
+    ideas, used = [], set()
+    for pick in picks if isinstance(picks, list) else []:
+        number = pick.get("number") if isinstance(pick, dict) else None
+        if not isinstance(number, int) or number in used or \
+                not 0 <= number < len(listed):
             continue
-        address = str(idea.get("url") or "")
+        used.add(number)
         try:
-            cost = max(0, min(1000, round(float(idea.get("cost") or 0))))
-        except (TypeError, ValueError):
+            cost = max(0, min(1000, round(float(pick.get("cost") or 0))))
+        except (TypeError, ValueError, OverflowError):
             cost = 0
-        ideas.append({
-            "name": str(idea["name"])[:100],
-            "area": str(idea.get("area") or "")[:80],
-            "about": str(idea.get("about") or "")[:240],
-            "best_time": idea.get("best_time")
-            if idea.get("best_time") in TIMES else "Afternoon",
-            "cost": cost,
-            "url": address if re.fullmatch(r"https?://[^\s\"<>]{4,400}",
-                                           address) else ""})
+        ideas.append(idea(
+            listed[number], str(pick.get("about") or "")[:240],
+            pick.get("best_time") if pick.get("best_time") in TIMES
+            else "Afternoon", cost))
+    if not ideas:
+        # Without the model: what matches the wishes, and a place to eat
+        # for each evening.
+        food = [i for i in listed if i["kind"] == "eat"][:trip["nights"]]
+        for number, item in enumerate(sights[:many - len(food)] + food):
+            ideas.append(idea(item, "", "Evening" if item["kind"] == "eat"
+                              else TIMES[number % 2], 0))
     return ideas[:14]
+
+
+def idea(item, about, best_time, cost):
+    """Turns a place from the travel guide into an idea for a day."""
+    if not about:
+        about = re.split(r"(?<=[a-z)][.!?])\s", item["about"])[0][:240]
+    return {"name": item["name"], "area": item["area"], "about": about,
+            "best_time": best_time, "cost": cost, "price": item["price"],
+            "url": item["url"]}
 
 
 def budget_agent(trip, places, start, end):
@@ -202,8 +238,25 @@ def coordinator_agent(secret, trip, stay, ideas, days):
                     for n, i in enumerate(ideas)]}, ensure_ascii=False),
             longest=2500)
     except ai.AIError:
-        return {}
+        return simple_schedule(ideas, days)
     return answer
+
+
+def simple_schedule(ideas, days):
+    """Fills the days without a model, one area after another."""
+    left = sorted(range(len(ideas)), key=lambda n: ideas[n]["area"])
+    result = []
+    for number, day in enumerate(days):
+        allowed = TIMES[1:] if number == 0 else \
+            TIMES[:2] if day == days[-1] else TIMES
+        parts = []
+        for time in allowed:
+            fits = [n for n in left if ideas[n]["best_time"] == time]
+            if fits:
+                left.remove(fits[0])
+                parts.append({"time": time, "idea": fits[0]})
+        result.append({"date": day.isoformat(), "parts": parts})
+    return {"days": result}
 
 
 def build_schedule(answer, ideas, days, money=10 ** 9):
@@ -287,7 +340,7 @@ def run_agents(trip, user_id, secret):
 
     def guide():
         """Runs next to the others, on a thread of its own."""
-        say("guide", "working", "Searching the web for things to do")
+        say("guide", "working", "Reading the travel guide")
         try:
             found["ideas"] = guide_agent(secret, trip)
         except ai.AIError:
