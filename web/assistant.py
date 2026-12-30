@@ -279,8 +279,8 @@ def describe(kind, wanted):
     """
     me = current_user()
     if not me:
-        return "Nobody is signed in. Ask the person to [sign in](/login) " \
-            "or press Try the demo.", None
+        return "Nobody is signed in, so there is no card. Ask the person " \
+            "to sign in first and then ask again.", None
     if kind in ("booking", "saving"):
         place = catalog.find(str(wanted.get("id")))
         if not place or place["status"] != "published":
@@ -450,8 +450,11 @@ def instructions(me):
         "p.status = 'published' order by s.name"))
     who = "The person is signed in as {}.".format(
         json.dumps(me["first_name"], ensure_ascii=False)) if me else \
-        "Nobody is signed in. To book, cancel, save or change a plan, the " \
-        "person first has to [sign in](/login) or press Try the demo."
+        "Nobody is signed in, so you can't show cards with a Confirm " \
+        "button. To book, cancel, save or change a plan, the person first " \
+        "has to [{}](/login) or press the button \"{}\" at the top of the " \
+        "page, and then ask you again.".format(
+            t("Sign in"), t("Try the demo"))
     return SYSTEM.format(
         today="{:%A} {}, and tomorrow is {:%A} {}".format(
             today, today, today + timedelta(1), today + timedelta(1)),

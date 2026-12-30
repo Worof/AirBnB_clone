@@ -98,5 +98,5 @@ def ai_rule():
 
 def in_browser():
     """Returns the texts that the script in the page needs."""
-    return {text: TEXTS[text] for text in IN_BROWSER} \
+    return {text: t(text) for text in IN_BROWSER} \
         if lang() == "ar" else {}
