@@ -1,23 +1,27 @@
 {% macro rating(place) %}
-{% if place.rating %}<span class="rating"><span aria-hidden="true">★</span> {{ place.rating }}<span class="hide"> out of 5</span>{% if place.only_samples %} <small>sample</small>{% endif %}</span>{% else %}<span class="rating"><small>No reviews yet</small></span>{% endif %}
+{% if place.rating %}<span class="rating"><span aria-hidden="true">★</span> {{ place.rating }}<span class="hide"> {{ t("out of 5") }}</span>{% if place.only_samples %} <small>{{ t("sample") }}</small>{% endif %}</span>{% else %}<span class="rating"><small>{{ t("No reviews yet") }}</small></span>{% endif %}
 {% endmacro %}
 
-{% macro stars(number) %}<span class="stars" role="img" aria-label="{{ number }} out of 5">{% for i in range(5) %}<span{% if i >= number %} class="off"{% endif %}>★</span>{% endfor %}</span>{% endmacro %}
+{% macro stars(number) %}<span class="stars" role="img" aria-label="{{ number }} {{ t("out of 5") }}">{% for i in range(5) %}<span{% if i >= number %} class="off"{% endif %}>★</span>{% endfor %}</span>{% endmacro %}
 
 {% macro picture(photo, width, sizes, eager=false) %}
-<img src="{{ photo | photo(width) }}"{% if photo.url %} srcset="{{ photo | photo(400) }} 400w, {{ photo | photo(800) }} 800w, {{ photo | photo(1400) }} 1400w" sizes="{{ sizes }}"{% endif %} alt="{{ photo.alt }}"{% if not eager %} loading="lazy"{% endif %}>
+<img src="{{ photo | photo(width) }}"{% if photo.url %} srcset="{{ photo | photo(400) }} 400w, {{ photo | photo(800) }} 800w, {{ photo | photo(1400) }} 1400w" sizes="{{ sizes }}"{% endif %} alt="{{ photo.alt | t }}"{% if not eager %} loading="lazy"{% endif %}>
 {% endmacro %}
+
+{% macro where(place) %}{{ t("{} in {}, {}", t(place.kind), t(place.city), t(place.state)) }}{% endmacro %}
+
+{% macro heart(size) %}<svg viewBox="0 0 24 24" width="{{ size }}" height="{{ size }}" aria-hidden="true"><path d="M12 20.500S3.500 15 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 6-8.500 11.500-8.500 11.500z"/></svg>{% endmacro %}
 
 {% macro card(place, filters=none) %}
 {% set dates = "?check_in=%s&check_out=%s&guests=%s" | format(filters.check_in, filters.check_out, filters.guests or 1) if filters and filters.check_in else "" %}
-<article class="card">
+<article class="card" data-place="{{ place.id }}">
     <a class="frame" href="/places/{{ place.id }}{{ dates }}" tabindex="-1" aria-hidden="true">
         {% if place.cover %}{{ picture(place.cover, 800, "(max-width: 640px) 100vw, 380px") }}{% else %}<img src="/art/empty.svg" alt="" class="none">{% endif %}
     </a>
-    <form method="post" action="/places/{{ place.id }}/save" class="save"><input type="hidden" name="back" value="/places/{{ place.id }}"><button aria-pressed="{{ 'true' if place.saved else 'false' }}" aria-label="Save {{ place.name }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 20.500S3.500 15 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 6-8.500 11.500-8.500 11.500z"/></svg></button></form>
+    <form method="post" action="/places/{{ place.id }}/save" class="save"><input type="hidden" name="back" value="/places/{{ place.id }}"><button aria-pressed="{{ 'true' if place.saved else 'false' }}" aria-label="{{ t("Save {}", place.name) }}">{{ heart(24) }}</button></form>
     <h3><a href="/places/{{ place.id }}{{ dates }}">{{ place.name }}</a></h3>
-    <p>{{ place.kind }} in {{ place.city }}, {{ place.state }}</p>
-    <p class="row"><span><b>${{ "{:,}".format(place.price_by_night) }}</b> a night</span>{{ rating(place) }}</p>
+    <p>{{ where(place) }}</p>
+    <p class="row"><span><b>${{ "{:,}".format(place.price_by_night) }}</b> {{ t("a night") }}</span>{{ rating(place) }}</p>
 </article>
 {% endmacro %}
 
@@ -34,11 +38,27 @@
 
 {% macro search(filters) %}
 <form class="search" action="/stays" method="get">
-    <div><label for="s-q">Where</label><input id="s-q" name="q" value="{{ filters.q }}" placeholder="City, area or word" list="towns"></div>
-    <div><label for="s-in">Check in</label><input id="s-in" type="date" name="check_in" min="{{ today }}" value="{{ filters.check_in or '' }}" data-in></div>
-    <div><label for="s-out">Check out</label><input id="s-out" type="date" name="check_out" min="{{ today }}" value="{{ filters.check_out or '' }}" data-out></div>
-    <div><label for="s-guests">Guests</label><input id="s-guests" type="number" name="guests" min="1" max="50" value="{{ filters.guests or '' }}" placeholder="1"></div>
-    <button>Search</button>
-    <datalist id="towns"><option>Alexandria<option>Cairo<option>Kampala<option>Lagos</datalist>
+    <div><label for="s-q">{{ t("Where") }}</label><input id="s-q" name="q" value="{{ filters.q }}" placeholder="{{ t("City, area or word") }}" list="towns"></div>
+    <div><label for="s-in">{{ t("Check in") }}</label><input id="s-in" type="date" name="check_in" min="{{ today }}" value="{{ filters.check_in or '' }}" data-in></div>
+    <div><label for="s-out">{{ t("Check out") }}</label><input id="s-out" type="date" name="check_out" min="{{ today }}" value="{{ filters.check_out or '' }}" data-out></div>
+    <div><label for="s-guests">{{ t("Guests") }}</label><input id="s-guests" type="number" name="guests" min="1" max="50" value="{{ filters.guests or '' }}" placeholder="1"></div>
+    <button>{{ t("Search") }}</button>
+    <datalist id="towns"><option>{{ t("Alexandria") }}<option>{{ t("Cairo") }}<option>{{ t("Kampala") }}<option>{{ t("Lagos") }}</datalist>
 </form>
+{% endmacro %}
+
+{% macro map_files() %}<link rel="stylesheet" href="/leaflet/leaflet.css"><script src="/leaflet/leaflet.js" defer></script>{% endmacro %}
+
+{% macro map(data, label) %}
+<div class="map" role="region" aria-label="{{ label }}" data-map><script type="application/json">{{ data | tojson }}</script></div>
+{% endmacro %}
+
+{% macro bars(numbers) %}
+<svg class="bars" viewBox="0 0 560 176" role="img" aria-label="{% for m in numbers.months %}{{ m.name }} ${{ m.money }}{% if not loop.last %}, {% endif %}{% endfor %}">
+{% for m in numbers.months %}
+    <rect class="{{ 'now' if m.now else 'next' if loop.index > 5 else 'past' }}" x="{{ (loop.index0 if lang() != 'ar' else 6 - loop.index0) * 80 + 8 }}" y="{{ 146 - m.height }}" width="64" height="{{ [m.height, 2] | max }}" rx="3"/>
+    <text x="{{ (loop.index0 if lang() != 'ar' else 6 - loop.index0) * 80 + 40 }}" y="{{ 138 - m.height }}">${{ "{:,}".format(m.money) }}</text>
+    <text x="{{ (loop.index0 if lang() != 'ar' else 6 - loop.index0) * 80 + 40 }}" y="168">{{ m.name }}</text>
+{% endfor %}
+</svg>
 {% endmacro %}

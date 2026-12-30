@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from "_parts.html" import card %}
-{% block title %}Saved places | hbnb{% endblock %}
+{% block title %}{{ t("Saved places") }} | hbnb{% endblock %}
 {% block content %}
-<div class="wrap"><h1>Saved places</h1>
+<div class="wrap"><h1>{{ t("Saved places") }}</h1>
 {% if places %}<div class="cards">{% for place in places %}{{ card(place) }}{% endfor %}</div>
-{% else %}<div class="empty"><img src="/art/empty.svg" alt="" width="240" height="150"><p>Press the heart on a place to keep it here.</p><a class="button" href="/stays">Look around</a></div>{% endif %}</div>
+{% else %}<div class="empty"><img src="/art/empty.svg" alt="" width="240" height="150"><p>{{ t("Press the heart on a place to keep it here.") }}</p><a class="button" href="/stays">{{ t("Look around") }}</a></div>{% endif %}</div>
 {% endblock %}

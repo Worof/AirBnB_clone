@@ -4,10 +4,11 @@ import uuid
 import warnings
 from flask import Blueprint, abort, redirect, render_template, request
 from PIL import Image, ImageOps, UnidentifiedImageError
-from web import catalog, db, security
+from web import ai, catalog, db, numbers, security
 from web.accounts import current_user, signed_in
-from web.forms import Form, as_ids
-from web.stays import BOOKING
+from web.forms import Form, as_ids, as_number
+from web.stays import booking_query
+from web.words import t
 
 bp = Blueprint("host", __name__)
 MOST_LISTINGS = 10
@@ -19,13 +20,14 @@ MOST_PHOTOS = 6
 def hosting():
     """The host's listings and the bookings they got."""
     me = current_user()["id"]
-    listings = db.rows("select" + catalog.FIELDS + catalog.SOURCE +
+    listings = db.rows("select" + catalog.fields() + catalog.SOURCE +
                        "where p.user_id = %(me)s order by p.created_at",
                        {"me": me})
-    guests = db.rows(BOOKING + "where p.user_id = %s and b.status = "
+    guests = db.rows(booking_query() + "where p.user_id = %s and b.status = "
                      "'confirmed' and b.check_out >= current_date "
                      "order by b.check_in limit 100", (me,))
-    return render_template("hosting.html", listings=listings, guests=guests)
+    return render_template("hosting.html", listings=listings, guests=guests,
+                           numbers=numbers.of_host(me))
 
 
 def mine(place_id):
@@ -41,10 +43,10 @@ def read_listing(form):
     cities = {str(row["id"]) for row in db.rows("select id from cities")}
     known = {str(row["id"]) for row in db.rows("select id from amenities")}
     return {
-        "name": form.text("name", "a name", 80, least=5),
+        "name": form.text("name", t("a name"), 80, least=5),
         "kind": form.choice("kind", catalog.KINDS),
         "city_id": form.choice("city_id", cities),
-        "description": form.text("description", "a description", 3000,
+        "description": form.text("description", t("a description"), 3000,
                                  least=40),
         "number_rooms": form.number("number_rooms", 0, 50),
         "number_bathrooms": form.number("number_bathrooms", 0, 50),
@@ -83,8 +85,8 @@ def new():
     count = db.one("select count(*) as n from places where user_id = %s",
                    (me["id"],))["n"]
     if count >= MOST_LISTINGS:
-        form.errors["name"] = "You can have up to {} listings.".format(
-            MOST_LISTINGS)
+        form.errors["name"] = t("You can have up to {} listings.",
+                                MOST_LISTINGS)
     if form.errors:
         return listing_page(form, values)
     values.update(id=uuid.uuid4(), user_id=me["id"],
@@ -124,6 +126,9 @@ def edit(place_id):
            "max_guest = %(max_guest)s, price_by_night = %(price_by_night)s, "
            "cleaning_fee = %(cleaning_fee)s, "
            "amenity_ids = %(amenity_ids)s::uuid[], status = %(status)s, "
+           "name_ar = case when name = %(name)s then name_ar end, "
+           "description_ar = case when description = %(description)s then "
+           "description_ar end, "
            "updated_at = now() where id = %(id)s", values)
     done = "sent" if values["status"] == "pending" else "saved"
     return redirect("/hosting/{}?done={}".format(place["id"], done), 303)
@@ -158,9 +163,9 @@ def delete(place_id):
     if db.one("select 1 as x from bookings where place_id = %s and status = "
               "'confirmed' and check_out > current_date", (place["id"],)):
         return render_template(
-            "message.html", title="Guests are still coming",
-            text="Cancel the bookings first, or pause the listing so that "
-                 "nobody else can book it."), 409
+            "message.html", title=t("Guests are still coming"),
+            text=t("Cancel the bookings first, or pause the listing so that "
+                   "nobody else can book it.")), 409
     db.run("delete from places where id = %s", (place["id"],))
     return redirect("/hosting?done=removed", 303)
 
@@ -197,12 +202,12 @@ def add_photo(place_id):
     file = request.files.get("photo")
     data = read_photo(file.stream) if file and file.filename else None
     if len(catalog.photos_of(place["id"])) >= MOST_PHOTOS:
-        data, text = None, "A listing can have {} photos. Remove one " \
-            "first.".format(MOST_PHOTOS)
+        data, text = None, t("A listing can have {} photos. Remove one "
+                             "first.", MOST_PHOTOS)
     else:
-        text = "Choose a JPEG, PNG or WebP photo."
+        text = t("Choose a JPEG, PNG or WebP photo.")
     if data is None:
-        return render_template("message.html", title="Photo not added",
+        return render_template("message.html", title=t("Photo not added"),
                                text=text,
                                back="/hosting/{}".format(place["id"])), 422
     with db.transaction():
@@ -223,3 +228,24 @@ def delete_photo(place_id, photo_id):
                (found, place["id"]))
     return redirect("/hosting/{}?done=photo-removed#photos".format(
         place["id"]), 303)
+
+
+@bp.post("/api/hosting/<place_id>/price")
+@signed_in
+def suggest_price(place_id):
+    """Lets the price agent look at a listing."""
+    place = mine(place_id)
+    security.limit("price", current_user()["id"], 15, 24 * 60)
+    return numbers.suggest(ai.key(), place)
+
+
+@bp.post("/hosting/<place_id>/price")
+@signed_in
+def set_price(place_id):
+    """Changes only the price a night."""
+    place = mine(place_id)
+    price = as_number(request.form.get("price"), 1, 100000)
+    if price:
+        db.run("update places set price_by_night = %s, updated_at = now() "
+               "where id = %s", (price, place["id"]))
+    return redirect("/hosting?done=saved", 303)

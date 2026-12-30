@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_parts.html" import error %}
+{% block title %}{{ t("Messages") }} | hbnb{% endblock %}
+{% block content %}
+<div class="wrap slim">
+    <p><a href="/messages">{{ t("All messages") }}</a></p>
+    <h1>{{ guest.name if as_host else place.host }}</h1>
+    <p>{{ t("About") }} <a href="/places/{{ place.id }}">{{ place.name }}</a></p>
+    {% if automatic %}<p class="notice still">{{ t("The host of the sample listings is made up. An AI answers, and its messages say so.") }}</p>{% endif %}
+    <div class="talk" aria-live="polite"{% if automatic and waiting %} data-answer="/api/messages/{{ place.id }}/{{ guest.id }}/answer"{% endif %}>
+    {% for m in messages %}
+        <div class="{{ 'mine' if m.from_host == as_host else 'theirs' }}"><p dir="auto">{{ m.text }}</p><small>{{ m.created_at | short_day }}{{ t(", ") }}{{ m.created_at.strftime("%H:%M") }} UTC{% if m.by_ai %}. {{ t("Written by AI") }}{% endif %}</small></div>
+    {% else %}<p class="hint">{{ t("Ask about the place, the area or your dates.") }}</p>{% endfor %}
+    </div>
+    <form method="post" id="end">
+        <div class="field"><label for="text">{{ t("Your message") }}</label><textarea id="text" name="text" rows="4" maxlength="2000" required dir="auto">{{ form.data.get("text", "") }}</textarea>{{ error(form, "text") }}</div>
+        <div class="actions"><button>{{ t("Send") }}</button>{% if as_host %}<button type="button" class="quiet" data-draft="/api/messages/{{ place.id }}/{{ guest.id }}/draft">{{ t("Draft an answer") }}</button>{% endif %}</div>
+        {% if as_host %}<p class="hint">{{ t("The draft is written by Google's AI from this conversation and your listing. Read it before you send it.") }}</p>{% endif %}
+    </form>
+</div>
+{% endblock %}

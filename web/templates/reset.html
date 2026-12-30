@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "_parts.html" import field %}
+{% block title %}{{ t("Choose a new password") }} | hbnb{% endblock %}
+{% block content %}
+<form class="wrap slim" method="post"><h1>{{ t("Choose a new password") }}</h1>{{ field(form, {}, "password", t("New password"), "password", t("At least 10 characters."), 'autocomplete="new-password" required minlength="10"') }}<button>{{ t("Save and sign in") }}</button></form>
+{% endblock %}

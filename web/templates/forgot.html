@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% from "_parts.html" import field %}
+{% block title %}{{ t("Forgot your password?") }} | hbnb{% endblock %}
+{% block content %}
+<form class="wrap slim" method="post"><h1>{{ t("Forgot your password?") }}</h1><p>{{ t("Type in your email and you'll get a link to choose a new one.") }}</p>{{ field({"errors": {}}, {}, "email", t("Email"), "email", extra='autocomplete="email" required') }}<button>{{ t("Send the link") }}</button></form>
+{% endblock %}

@@ -1,72 +1,76 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang() }}" dir="{{ 'rtl' if lang() == 'ar' else 'ltr' }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}hbnb, short stays in four cities{% endblock %}</title>
-    <meta name="description" content="{% block description %}A demo of a booking site: search by date, book, host, and plan a trip with AI agents.{% endblock %}">
+    <title>{% block title %}{{ t("hbnb, short stays in four cities") }}{% endblock %}</title>
+    <meta name="description" content="{% block description %}{{ t("A demo of a booking site: search by date, book, host, and plan a trip with AI agents.") }}{% endblock %}">
     {% block robots %}<meta name="robots" content="noindex">{% endblock %}
     <meta property="og:title" content="{{ self.title() }}">
     <meta property="og:image" content="{% block image %}{{ request.url_root }}images/share.png{% endblock %}">
     <meta name="theme-color" content="#DDEFEF">
     <link rel="icon" href="/images/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/images/icon.png" type="image/png">
-    <link rel="preload" href="/fonts/gabarito-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/{{ 'alexandria-arabic' if lang() == 'ar' else 'gabarito-latin' }}-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+    {% block head %}{% endblock %}
     <link rel="stylesheet" href="/css/app.css?v={{ version }}">
     <script src="/js/app.js?v={{ version }}" defer></script>
 </head>
 <body{% block body %}{% endblock %}>
 {% set user = me() if not g.offline else none %}
-<a class="skip" href="#main">Skip to content</a>
+{% if lang() == "ar" %}<script type="application/json" id="words">{{ in_browser() | tojson }}</script>{% endif %}
+<a class="skip" href="#main">{{ t("Skip to content") }}</a>
 <header class="top">
     <a class="brand" href="/"><img src="/images/icon.svg" alt="" width="32" height="32">hbnb</a>
-    <nav aria-label="Main">
-        <a href="/stays">Stays</a>
-        <a href="/plan">Trip planner</a>
-        <a href="/hosting">Hosting</a>
+    <nav aria-label="{{ t("Main") }}">
+        <a href="/stays">{{ t("Stays") }}</a>
+        <a href="/plan">{{ t("Trip planner") }}</a>
+        <a href="/hosting">{{ t("Hosting") }}</a>
     </nav>
+    <form class="switch" method="post" action="/language/{{ 'en' if lang() == 'ar' else 'ar' }}"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') if request.method == 'GET' else '/' }}"><button class="plain" lang="{{ 'en' if lang() == 'ar' else 'ar' }}">{{ "English" if lang() == "ar" else "العربية" }}</button></form>
     {% if user %}
     <details class="menu">
-        <summary>{{ user.first_name or "Account" }}</summary>
+        <summary>{{ user.first_name or t("Account") }}{% if user.unread %} <span class="dot">{{ user.unread }}<span class="hide"> {{ t("unread messages") }}</span></span>{% endif %}</summary>
         <div>
-            <a href="/bookings">Bookings</a>
-            <a href="/saved">Saved places</a>
-            <a href="/account">Account</a>
-            {% if user.role == "admin" %}<a href="/admin">Admin</a>{% endif %}
-            <form method="post" action="/logout"><button class="plain">Sign out</button></form>
+            <a href="/bookings">{{ t("Bookings") }}</a>
+            <a href="/messages">{{ t("Messages") }}{% if user.unread %} <span class="dot">{{ user.unread }}</span>{% endif %}</a>
+            <a href="/saved">{{ t("Saved places") }}</a>
+            <a href="/account">{{ t("Account") }}</a>
+            {% if user.role == "admin" %}<a href="/admin">{{ t("Admin") }}</a>{% endif %}
+            <form method="post" action="/logout"><button class="plain">{{ t("Sign out") }}</button></form>
         </div>
     </details>
     {% else %}
     <div class="join">
-        <a href="/login">Sign in</a>
-        <form method="post" action="/demo"><button class="small">Try the demo</button></form>
+        <a href="/login">{{ t("Sign in") }}</a>
+        <form method="post" action="/demo"><button class="small">{{ t("Try the demo") }}</button></form>
     </div>
     {% endif %}
 </header>
 {% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}
-{% if user and user.expires_at %}<p class="demo-bar">Demo account. It's private, and it's deleted {{ user.expires_at.strftime("%-d %B at %H:%M") }} UTC. <a href="/signup">Create a real account</a></p>{% endif %}
+{% if user and user.expires_at %}<p class="demo-bar">{{ t("Demo account. It's private, and it's deleted {} at {} UTC.", user.expires_at | short_day, user.expires_at.strftime("%H:%M")) }} <a href="/signup">{{ t("Create a real account") }}</a></p>{% endif %}
 <main id="main">
 {% block content %}{% endblock %}
 </main>
 <footer class="bottom">
-    <p><b>This is a student project.</b> The stays, prices and sample reviews are made up, no payment is taken, and it has nothing to do with Airbnb.</p>
-    <p><a href="/credits">Photo credits</a> <a href="https://github.com/Worof/AirBnB_clone">Source code</a></p>
+    <p><b>{{ t("This is a student project.") }}</b> {{ t("The stays, prices and sample reviews are made up, no real money is taken, and it has nothing to do with Airbnb.") }}</p>
+    <p><a href="/credits">{{ t("Photo credits") }}</a></p>
 </footer>
 {% block assistant %}
 {% if not g.offline %}
-<button class="ask" type="button" aria-expanded="false" aria-controls="assistant" hidden><img src="/images/icon.svg" alt="" width="24" height="24"> Ask the assistant</button>
-<section class="assistant" id="assistant" aria-label="Assistant" hidden>
-    <header><h2>Assistant</h2><button type="button" class="plain" data-clear>New chat</button><button type="button" class="plain" data-close aria-label="Close the assistant">Close</button></header>
+<button class="ask" type="button" aria-expanded="false" aria-controls="assistant" hidden><img src="/images/icon.svg" alt="" width="24" height="24"> {{ t("Ask the assistant") }}</button>
+<section class="assistant" id="assistant" aria-label="{{ t("Assistant") }}" hidden>
+    <header><h2>{{ t("Assistant") }}</h2><button type="button" class="plain" data-clear>{{ t("New chat") }}</button><button type="button" class="plain" data-close aria-label="{{ t("Close the assistant") }}">{{ t("Close") }}</button></header>
     <div class="chat" aria-live="polite">
         <div class="hello">
-            <p>I can search the listings, check dates and prices, and look things up on the web.</p>
-            <button type="button" class="chip">Somewhere by the sea for 4 people</button>
-            <button type="button" class="chip">A place under $80 with a desk</button>
-            <button type="button" class="chip">What's the weather like in Cairo now?</button>
+            <p>{{ t("I can find a place, prepare a booking for you to confirm, change your trip plans, and look things up online.") }}</p>
+            <button type="button" class="chip">{{ t("Somewhere by the sea for 4 people") }}</button>
+            <button type="button" class="chip">{{ t("Book the cheapest place in Cairo for next weekend") }}</button>
+            <button type="button" class="chip">{{ t("What's the weather like in Cairo now?") }}</button>
         </div>
     </div>
-    <form><label class="hide" for="question">Your message</label><textarea id="question" rows="1" maxlength="2000" placeholder="Ask about a place, dates or a city"></textarea><button>Send</button></form>
-    <p class="fine">AI can be wrong, so check what matters. Don't share private details.</p>
+    <form><label class="hide" for="question">{{ t("Your message") }}</label><textarea id="question" rows="1" maxlength="2000" placeholder="{{ t("Ask about a place, dates or a city") }}"></textarea><button>{{ t("Send") }}</button></form>
+    <p class="fine">{{ t("AI can be wrong, so check what matters. Don't share private details.") }}</p>
 </section>
 {% endif %}
 {% endblock %}

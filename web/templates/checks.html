@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Check the assistant") }} | hbnb{% endblock %}
+{% block content %}
+<div class="wrap narrow" data-checks>
+    <div class="title"><div><h1>{{ t("Check the assistant") }}</h1><p>{{ t("Asks {} questions and marks the answers with fixed rules: every price, link and place has to come from the site's data. It takes a few minutes.", questions | length) }}</p></div><button type="button">{{ t("Run the check") }}</button></div>
+    <p class="big" role="status"></p>
+    <ol class="checks">{% for question in questions %}<li dir="auto"><b>{{ question }}</b><p></p></li>{% endfor %}</ol>
+</div>
+{% endblock %}

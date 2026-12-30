@@ -1,5 +1,5 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} | hbnb{% endblock %}
 {% block content %}
-<div class="wrap empty"><img src="/art/empty.svg" alt="" width="240" height="150"><h1>{{ title }}</h1><p>{{ text }}</p><a class="button" href="{{ back or '/' }}">{{ "Go back" if back else "Go to the front page" }}</a></div>
+<div class="wrap empty"><img src="/art/empty.svg" alt="" width="240" height="150"><h1>{{ title }}</h1><p>{{ text }}</p><a class="button" href="{{ back or '/' }}">{{ t("Go back") if back else t("Go to the front page") }}</a></div>
 {% endblock %}

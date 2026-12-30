@@ -5,40 +5,40 @@
 {% block content %}
 <section class="hero">
     <div class="wrap">
-        <h1>Every door on this street is a place to stay</h1>
-        <p>Walk along, knock on one, or search by date.</p>
+        <h1>{{ t("Every door on this street is a place to stay") }}</h1>
+        <p>{{ t("Walk along, knock on one, or search by date.") }}</p>
         {{ search(filters) }}
     </div>
-    <div class="street" tabindex="0" role="region" aria-label="Places to stay, scrolls sideways">
+    <div class="street" tabindex="0" role="region" aria-label="{{ t("Places to stay, scrolls sideways") }}">
         <ul>
         {% for place in street %}
-            <li><a href="/places/{{ place.id }}"><img src="/art/{{ place.art }}.svg" alt="" height="300"><span class="sign"><b>{{ place.name }}</b> {{ place.city }}, ${{ place.price_by_night }}</span></a></li>
+            <li><a href="/places/{{ place.id }}"><img src="/art/{{ place.art }}.svg" alt="" height="300"><span class="sign"><b>{{ place.name }}</b> {{ t("{}, ${}", t(place.city), place.price_by_night) }}</span></a></li>
             {% if loop.index % 3 == 0 and not loop.last %}<li class="prop" aria-hidden="true"><img src="/art/{{ loop.cycle('lamp', 'lamp', 'tree', 'lamp', 'lamp', 'palms', 'lamp', 'lamp', 'tree') }}.svg" alt="" height="300"></li>{% endif %}
         {% endfor %}
         </ul>
     </div>
 </section>
 <section class="wrap">
-    <h2>Four cities so far</h2>
+    <h2>{{ t("Four cities so far") }}</h2>
     <div class="towns">
         {% for town in towns %}
-        <a href="/stays?q={{ town.name | urlencode }}">{% if town.url %}<img src="{{ {'url': town.url} | photo(700) }}" alt="" loading="lazy">{% endif %}<span><b>{{ town.name }}</b> {{ town.places | count("place") }} from ${{ town.price }}</span></a>
+        <a href="/stays?q={{ town.name | t | urlencode }}">{% if town.url %}<img src="{{ {'url': town.url} | photo(700) }}" alt="" loading="lazy">{% endif %}<span><b>{{ town.name | t }}</b> {{ t("{} from ${}", town.places | count("place"), town.price) }}</span></a>
         {% endfor %}
     </div>
 </section>
 <section class="planner-ad">
     <div class="wrap">
         <div>
-            <h2>Tell five agents what you like. Get a day-by-day plan.</h2>
-            <p>One checks the calendar, one picks the place, one reads a travel guide for things to do, one adds up the costs, and the last one turns it into a schedule you can book.</p>
-            <a class="button" href="/plan">Plan a trip</a>
+            <h2>{{ t("Tell five agents what you like. Get a day-by-day plan.") }}</h2>
+            <p>{{ t("One checks the calendar, one picks the place, one reads a travel guide for things to do, one adds up the costs, and the last one turns it into a schedule you can book.") }}</p>
+            <a class="button" href="/plan">{{ t("Plan a trip") }}</a>
         </div>
         <img src="/art/agents.svg" alt="" width="520" height="300" loading="lazy">
     </div>
 </section>
 <section class="wrap">
-    <h2>Good places to start</h2>
+    <h2>{{ t("Good places to start") }}</h2>
     <div class="cards">{% for place in places %}{{ card(place) }}{% endfor %}</div>
-    <p><a class="button quiet" href="/stays">See all places</a></p>
+    <p><a class="button quiet" href="/stays">{{ t("See all places") }}</a></p>
 </section>
 {% endblock %}

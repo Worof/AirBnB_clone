@@ -2,6 +2,7 @@
 import re
 import uuid
 from datetime import date
+from web.words import t
 
 EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
@@ -18,10 +19,10 @@ class Form():
         value = self.data.get(name, "").replace("\r\n", "\n")
         value = value.replace("\x00", "").strip()
         if len(value) < least:
-            self.errors[name] = "Enter {}.".format(label) if least < 2 else \
-                "Use at least {} characters.".format(least)
+            self.errors[name] = t("Enter {}.", label) if least < 2 \
+                else t("Use at least {} characters.", least)
         elif len(value) > longest:
-            self.errors[name] = "Use at most {} characters.".format(longest)
+            self.errors[name] = t("Use at most {} characters.", longest)
         return value
 
     def number(self, name, least, most):
@@ -31,8 +32,8 @@ class Form():
         except ValueError:
             value = None
         if value is None or not least <= value <= most:
-            self.errors[name] = "Enter a number from {} to {:,}.".format(
-                least, most)
+            self.errors[name] = t("Enter a number from {} to {:,}.", least,
+                                  most)
             return least
         return value
 
@@ -40,23 +41,24 @@ class Form():
         """Returns an email address in lower case."""
         value = self.data.get(name, "").strip().lower()
         if len(value) > 254 or not EMAIL.fullmatch(value) or "\x00" in value:
-            self.errors[name] = "Enter an email address, like name@mail.com."
+            self.errors[name] = t("Enter an email address, like "
+                                  "name@mail.com.")
         return value
 
     def password(self, name):
         """Returns a new password."""
         value = self.data.get(name, "")
         if len(value) < 10:
-            self.errors[name] = "Use at least 10 characters."
+            self.errors[name] = t("Use at least {} characters.", 10)
         elif len(value) > 200:
-            self.errors[name] = "Use at most 200 characters."
+            self.errors[name] = t("Use at most {} characters.", 200)
         return value
 
     def choice(self, name, options):
         """Returns one of `options`."""
         value = self.data.get(name, "")
         if value not in options:
-            self.errors[name] = "Choose one from the list."
+            self.errors[name] = t("Choose one from the list.")
         return value
 
 

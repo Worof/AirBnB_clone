@@ -272,7 +272,7 @@ class TestBooking(Site):
 
     def test_book_and_cancel(self):
         client = self.member()
-        self.assertEqual(self.book(client).status_code, 303)
+        client.post(self.book(client).location, data={"card": "good"})
         page = client.get("/bookings").text
         self.assertIn("$180 in total", page)
         booking = re.search(r"/bookings/([0-9a-f-]{36})\.ics", page).group(1)
@@ -339,7 +339,8 @@ class TestBooking(Site):
     def test_demo_reviews_stay_private(self):
         client = self.app.test_client()
         client.post("/demo")
-        (booking, place), = self.sql("select id, place_id from bookings")
+        (booking, place), = self.sql(
+            "select id, place_id from bookings where payment = 'none'")
         client.post("/bookings/{}/review".format(booking), data={
             "rating": 1, "text": "Only for me"})
         path = "/places/{}".format(place)
@@ -495,7 +496,7 @@ class TestAI(Site):
             "index": 0, "id": "1", "function": {
                 "name": "drop_tables", "arguments": "[]"}}]}])
         self.chat()
-        self.assertEqual(len(FakeModel.calls), 5)
+        self.assertEqual(len(FakeModel.calls), 6)
         self.assertNotIn("tools", FakeModel.calls[-1])
 
     def test_second_model_and_failure(self):

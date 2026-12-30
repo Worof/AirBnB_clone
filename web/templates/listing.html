@@ -1,26 +1,26 @@
 {% extends "base.html" %}
 {% from "_parts.html" import field, error, picture %}
-{% block title %}{{ "Edit listing" if place else "Add a listing" }} | hbnb{% endblock %}
+{% block title %}{{ t("Edit listing") if place else t("Add a listing") }} | hbnb{% endblock %}
 {% block content %}
 <div class="wrap slim">
-    <h1>{{ "Edit " ~ place.name if place else "Add a listing" }}</h1>
-    {% if form.errors %}<p class="error box" role="alert">Some fields need another look.</p>{% endif %}
+    <h1>{{ t("Edit {}", place.name) if place else t("Add a listing") }}</h1>
+    {% if form.errors %}<p class="error box" role="alert">{{ t("Some fields need another look.") }}</p>{% endif %}
     <form method="post">
-        {{ field(form, values, "name", "Name", hint="What makes it easy to picture?", extra='required minlength="5" maxlength="80"') }}
+        {{ field(form, values, "name", t("Name"), hint=t("What makes it easy to picture?"), extra='required minlength="5" maxlength="80" dir="auto"') }}
         <div class="pair">
-            <div class="field"><label for="kind">Kind of place</label><select id="kind" name="kind">{% for k in kinds %}<option{% if values.kind == k %} selected{% endif %}>{{ k }}</option>{% endfor %}</select>{{ error(form, "kind") }}</div>
-            <div class="field"><label for="city_id">Area</label><select id="city_id" name="city_id">{% for c in cities %}<option value="{{ c.id }}"{% if values.city_id == c.id | string %} selected{% endif %}>{{ c.name }}, {{ c.state }}</option>{% endfor %}</select>{{ error(form, "city_id") }}</div>
+            <div class="field"><label for="kind">{{ t("Kind of place") }}</label><select id="kind" name="kind">{% for k in kinds %}<option value="{{ k }}"{% if values.kind == k %} selected{% endif %}>{{ t(k) }}</option>{% endfor %}</select>{{ error(form, "kind") }}</div>
+            <div class="field"><label for="city_id">{{ t("Area") }}</label><select id="city_id" name="city_id">{% for c in cities %}<option value="{{ c.id }}"{% if values.city_id == c.id | string %} selected{% endif %}>{{ t("{}, {}", t(c.name), t(c.state)) }}</option>{% endfor %}</select>{{ error(form, "city_id") }}</div>
         </div>
-        <div class="field"><label for="description">Description</label><p class="hint">At least 40 characters. Say what's good, and what guests should know.</p><textarea id="description" name="description" rows="7" required minlength="40" maxlength="3000">{{ values.description or "" }}</textarea>{{ error(form, "description") }}</div>
-        <div class="pair">{{ field(form, values, "max_guest", "Guests", "number", extra='min="1" max="50" required') }}{{ field(form, values, "number_rooms", "Bedrooms", "number", extra='min="0" max="50" required') }}{{ field(form, values, "number_bathrooms", "Bathrooms", "number", extra='min="0" max="50" required') }}</div>
-        <div class="pair">{{ field(form, values, "price_by_night", "Dollars a night", "number", extra='min="1" max="100000" required') }}{{ field(form, values, "cleaning_fee", "Cleaning, once per stay", "number", extra='min="0" max="10000" required') }}</div>
-        <fieldset class="ticks"><legend>It has</legend>{% for a in amenities %}<label class="tick"><input type="checkbox" name="amenity" value="{{ a.id }}"{% if a.id | string in (values.amenity_ids or []) %} checked{% endif %}> {{ a.name }}</label>{% endfor %}</fieldset>
-        <button>{{ "Save changes" if place else "Send for approval" }}</button>
+        <div class="field"><label for="description">{{ t("Description") }}</label><p class="hint">{{ t("At least 40 characters. Say what's good, and what guests should know.") }}</p><textarea id="description" name="description" rows="7" required minlength="40" maxlength="3000" dir="auto">{{ values.description or "" }}</textarea>{{ error(form, "description") }}</div>
+        <div class="pair">{{ field(form, values, "max_guest", t("Guests"), "number", extra='min="1" max="50" required') }}{{ field(form, values, "number_rooms", t("Bedrooms"), "number", extra='min="0" max="50" required') }}{{ field(form, values, "number_bathrooms", t("Bathrooms"), "number", extra='min="0" max="50" required') }}</div>
+        <div class="pair">{{ field(form, values, "price_by_night", t("Dollars a night"), "number", extra='min="1" max="100000" required') }}{{ field(form, values, "cleaning_fee", t("Cleaning, once per stay"), "number", extra='min="0" max="10000" required') }}</div>
+        <fieldset class="ticks"><legend>{{ t("It has") }}</legend>{% for a in amenities %}<label class="tick"><input type="checkbox" name="amenity" value="{{ a.id }}"{% if a.id | string in (values.amenity_ids or []) %} checked{% endif %}> {{ t(a.name) }}</label>{% endfor %}</fieldset>
+        <button>{{ t("Save changes") if place else t("Send for approval") }}</button>
     </form>
     {% if place %}
-    <h2 id="photos">Photos</h2>
-    <div class="thumbs">{% for photo in photos %}<div>{{ picture(photo, 400, "200px") }}<form method="post" action="/hosting/{{ place.id }}/photos/{{ photo.id }}/delete"><button class="quiet danger">Remove</button></form></div>{% endfor %}</div>
-    {% if photos | length < most_photos %}<form method="post" action="/hosting/{{ place.id }}/photos" enctype="multipart/form-data"><div class="field"><label for="photo">Add a photo</label><p class="hint">JPEG, PNG or WebP under 4 MB, that you took or may use. The first one is the cover.</p><input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></div><button class="quiet">Add photo</button></form>{% endif %}
+    <h2 id="photos">{{ t("Photos") }}</h2>
+    <div class="thumbs">{% for photo in photos %}<div>{{ picture(photo, 400, "200px") }}<form method="post" action="/hosting/{{ place.id }}/photos/{{ photo.id }}/delete"><button class="quiet danger">{{ t("Remove") }}</button></form></div>{% endfor %}</div>
+    {% if photos | length < most_photos %}<form method="post" action="/hosting/{{ place.id }}/photos" enctype="multipart/form-data"><div class="field"><label for="photo">{{ t("Add a photo") }}</label><p class="hint">{{ t("JPEG, PNG or WebP under 4 MB, that you took or may use. The first one is the cover.") }}</p><input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required></div><button class="quiet">{{ t("Add photo") }}</button></form>{% endif %}
     {% endif %}
 </div>
 {% endblock %}

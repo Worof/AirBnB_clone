@@ -11,9 +11,10 @@ POLICY = "; ".join((
     "style-src 'self'",
     "script-src 'self'",
     "font-src 'self'",
-    "img-src 'self' https://images.unsplash.com",
+    "img-src 'self' https://images.unsplash.com "
+    "https://tile.openstreetmap.org",
     "connect-src 'self'",
-    "form-action 'self'",
+    "form-action 'self' https://checkout.stripe.com",
     "manifest-src 'self'",
     "base-uri 'none'",
     "frame-ancestors 'none'",
@@ -70,6 +71,7 @@ def clean_up():
     db.run("delete from rate_limits "
            "where window_start < now() - interval '2 days'")
     db.run("delete from sessions where expires_at < now()")
+    db.run("delete from mail_tokens where expires_at < now()")
     for user in db.rows("select id from users where expires_at < now() "
                         "limit 20"):
         delete_user(user["id"])

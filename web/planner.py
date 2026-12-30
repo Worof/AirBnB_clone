@@ -19,15 +19,15 @@ import re
 import threading
 from datetime import date, timedelta
 import psycopg
-from flask import (Blueprint, Response, abort, current_app, g, redirect,
-                   render_template, request, stream_with_context)
+from flask import (Blueprint, Response, current_app, g, render_template,
+                   request, stream_with_context)
 from psycopg.types.json import Jsonb
 from werkzeug.datastructures import MultiDict
 from web import ai, catalog, db, lookup, security
-from web.accounts import current_user, signed_in
-from web.assistant import card_photo
-from web.forms import Form, as_date, as_ids
-from web.stays import ics, quote
+from web.accounts import current_user
+from web.forms import Form, as_date
+from web.stays import quote
+from web.words import ai_rule, count, lang, short_day, t
 
 bp = Blueprint("planner", __name__)
 DAY = 24 * 60
@@ -46,13 +46,21 @@ def towns():
         "where p.status = 'published' order by s.name")]
 
 
+def trip_title(plan):
+    """Names a plan in the visitor's language: 3 nights in Cairo."""
+    nights = as_date(plan["check_out"]) - as_date(plan["check_in"])
+    return t("{} in {}", count(nights.days, "night"), t(plan["town"]))
+
+
 @bp.get("/plan")
 def plan_page():
     """The planner's form, and the plans made before."""
     me = current_user()
-    trips = db.rows("select id, title, created_at from trips where "
+    trips = db.rows("select id, plan, created_at from trips where "
                     "user_id = %s order by created_at desc limit 20",
                     (me["id"],)) if me else []
+    for trip in trips:
+        trip["title"] = trip_title(trip["plan"])
     return render_template("plan.html", towns=towns(), trips=trips)
 
 
@@ -62,13 +70,14 @@ def read_wishes(data):
     check_in = as_date(data.get("check_in"))
     if not check_in or not date.today() <= check_in <= \
             date.today() + timedelta(days=330):
-        form.errors["check_in"] = "Choose a date within the next 11 months."
+        form.errors["check_in"] = t("Choose a date within the next 11 "
+                                    "months.")
     return {
         "town": form.choice("town", towns()), "check_in": check_in,
         "nights": form.number("nights", 1, 7),
         "guests": form.number("guests", 1, 20),
         "budget": form.number("budget", 50, 100000),
-        "wishes": form.text("wishes", "your wishes", 400, least=0),
+        "wishes": form.text("wishes", t("your wishes"), 400, least=0),
     }, form.errors
 
 
@@ -104,7 +113,7 @@ def scout_agent(secret, trip, places, start, end):
             secret, "You choose places to stay. Pick the 3 that suit the "
             "guests best, best first, from the list only. The total should "
             "leave money for the days themselves. Give each a reason of "
-            "one plain sentence, based on the list. " + RULES +
+            "one plain sentence, based on the list. " + RULES + ai_rule() +
             ' Format: {"picks": [{"id": "...", "reason": "..."}]}',
             json.dumps({"guests": trip["guests"], "budget": trip["budget"],
                         "wishes": trip["wishes"], "places": listed},
@@ -128,7 +137,10 @@ def scout_agent(secret, trip, places, start, end):
 
 
 def guide_agent(secret, trip):
-    """Picks things to do from the travel guide."""
+    """Picks things to do from the travel guide.
+
+    Returns the ideas for the schedule, and more to swap them with.
+    """
     listed = lookup.things_to_do(trip["town"])
     wanted = [w for w in re.findall(r"\w{4,}", trip["wishes"].lower())]
 
@@ -150,7 +162,10 @@ def guide_agent(secret, trip):
                 "activities and somewhere to eat. Use only what the list "
                 "says. about is one plain sentence. cost is a guess in US "
                 "dollars per person for a visitor, 0 if it's free. ".format(
-                    many) + RULES + ' Format: {"ideas": [{"number": 0, '
+                    many) + RULES + ai_rule() + (
+                        " called is the usual Arabic name of the "
+                        "place." if lang() == "ar" else "") +
+                ' Format: {"ideas": [{"number": 0, "called": "", '
                 '"about": "...", "best_time": "Morning|Afternoon|Evening", '
                 '"cost": 0}]}',
                 json.dumps({
@@ -178,7 +193,8 @@ def guide_agent(secret, trip):
         ideas.append(idea(
             listed[number], str(pick.get("about") or "")[:240],
             pick.get("best_time") if pick.get("best_time") in TIMES
-            else "Afternoon", cost))
+            else "Afternoon", cost, str(pick.get("called") or "")
+            if lang() == "ar" else ""))
     if not ideas:
         # Without the model: what matches the wishes, and a place to eat
         # for each evening.
@@ -186,16 +202,23 @@ def guide_agent(secret, trip):
         for number, item in enumerate(sights[:many - len(food)] + food):
             ideas.append(idea(item, "", "Evening" if item["kind"] == "eat"
                               else TIMES[number % 2], 0))
-    return ideas[:14]
+    ideas = ideas[:14]
+    names = {i["original"] for i in ideas}
+    spare = [idea(i, "", "Evening" if i["kind"] == "eat" else "Afternoon", 0)
+             for i in listed if i["name"] not in names]
+    return ideas, spare[:24]
 
 
-def idea(item, about, best_time, cost):
+def idea(item, about, best_time, cost, called=""):
     """Turns a place from the travel guide into an idea for a day."""
     if not about:
         about = re.split(r"(?<=[a-z)][.!?])\s", item["about"])[0][:240]
-    return {"name": item["name"], "area": item["area"], "about": about,
+    called = called.strip()[:80]
+    return {"name": "{} ({})".format(called, item["name"]) if called and
+            called != item["name"] else item["name"],
+            "original": item["name"], "area": item["area"], "about": about,
             "best_time": best_time, "cost": cost, "price": item["price"],
-            "url": item["url"]}
+            "url": item["url"], "at": item.get("at")}
 
 
 def budget_agent(trip, places, start, end):
@@ -207,7 +230,8 @@ def budget_agent(trip, places, start, end):
         result.append({
             "id": str(place["id"]), "name": place["name"],
             "area": place["city"], "reason": reason,
-            "photo": card_photo(place), "price": price, "left": left,
+            "at": catalog.point(place),
+            "photo": catalog.card_photo(place), "price": price, "left": left,
             "per_day": max(0, left) // (trip["nights"] + 1)})
     result.sort(key=lambda s: s["left"] < 0)
     return result
@@ -226,7 +250,8 @@ def coordinator_agent(secret, trip, stay, ideas, days):
             "before the evening. The costs of a day, times the guests, "
             "should stay within the daily budget. Leaving a part of a day "
             "free is fine. tip is one short practical sentence, or empty. " +
-            RULES + ' Format: {"days": [{"date": "YYYY-MM-DD", "title": '
+            RULES + ai_rule() + ' Format: {"days": [{"date": "YYYY-MM-DD", '
+            '"title": '
             '"a few words", "parts": [{"time": "Morning|Afternoon|Evening", '
             '"idea": 0, "tip": "..."}]}]}',
             json.dumps({
@@ -242,13 +267,24 @@ def coordinator_agent(secret, trip, stay, ideas, days):
     return answer
 
 
+def left_over(ideas, schedule):
+    """Returns the ideas that didn't make it into the schedule."""
+    used = {part["name"] for day in schedule for part in day["parts"]}
+    return [i for i in ideas if i["name"] not in used]
+
+
+def allowed_times(number, days):
+    """Arrive in the afternoon, and leave before the evening."""
+    return TIMES[1:] if number == 0 else \
+        TIMES[:2] if number == days - 1 else TIMES
+
+
 def simple_schedule(ideas, days):
     """Fills the days without a model, one area after another."""
     left = sorted(range(len(ideas)), key=lambda n: ideas[n]["area"])
     result = []
     for number, day in enumerate(days):
-        allowed = TIMES[1:] if number == 0 else \
-            TIMES[:2] if day == days[-1] else TIMES
+        allowed = allowed_times(number, len(days))
         parts = []
         for time in allowed:
             fits = [n for n in left if ideas[n]["best_time"] == time]
@@ -259,11 +295,12 @@ def simple_schedule(ideas, days):
     return {"days": result}
 
 
-def build_schedule(answer, ideas, days, money=10 ** 9):
+def build_schedule(answer, ideas, days, money=10 ** 9, fill=True):
     """Checks the coordinator's work and keeps only what is right.
 
     `money` is what each person can spend on things to do. An idea that
-    would go over it is left out.
+    would go over it is left out. When nothing usable came back, `fill` puts
+    the ideas in order instead.
     """
     drafts = {}
     for draft in answer.get("days", []) if isinstance(
@@ -273,8 +310,7 @@ def build_schedule(answer, ideas, days, money=10 ** 9):
     used, schedule = set(), []
     for number, day in enumerate(days):
         draft = drafts.get(day.isoformat(), {})
-        allowed = TIMES[1:] if number == 0 else \
-            TIMES[:2] if day == days[-1] else TIMES
+        allowed = allowed_times(number, len(days))
         parts = {}
         listed = draft.get("parts")
         for part in listed if isinstance(listed, list) else []:
@@ -291,14 +327,12 @@ def build_schedule(answer, ideas, days, money=10 ** 9):
             "date": day.isoformat(),
             "title": str(draft.get("title") or "")[:80],
             "parts": [dict(parts[t], time=t) for t in TIMES if t in parts]})
-    if not used:
+    if fill and not used:
         # The coordinator failed, so fill the days in order.
         waiting = {t: [i for i in ideas if i["best_time"] == t]
                    for t in TIMES}
         for number, day in enumerate(schedule):
-            allowed = TIMES[1:] if number == 0 else \
-                TIMES[:2] if number == len(schedule) - 1 else TIMES
-            for time in allowed:
+            for time in allowed_times(number, len(schedule)):
                 fits = [i for i in waiting[time] if i["cost"] <= money]
                 if fits:
                     waiting[time].remove(fits[0])
@@ -315,7 +349,7 @@ def make_plan():
     """Runs the agents. Their progress arrives as lines of JSON."""
     me = current_user()
     if not me:
-        return {"error": "Sign in first, or open a demo account."}, 401
+        return {"error": t("Sign in first, or open a demo account.")}, 401
     trip, errors = read_wishes(request.form)
     if errors:
         return {"error": next(iter(errors.values())), "fields": errors}, 422
@@ -323,8 +357,8 @@ def make_plan():
             security.count_hit("plan-ip", security.visitor_address(),
                                DAY) > PER_ADDRESS or \
             security.count_hit("plan-all", "everyone", DAY) > PER_DAY:
-        return {"error": "That's all the plans for today. Come back "
-                         "tomorrow."}, 429
+        return {"error": t("That's all the plans for today. Come back "
+                           "tomorrow.")}, 429
     return Response(
         stream_with_context(run_agents(trip, me["id"], ai.key())),
         mimetype="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
@@ -333,6 +367,7 @@ def make_plan():
 def run_agents(trip, user_id, secret):
     """Lets the agents work and reports what they do."""
     events, app = queue.Queue(), current_app._get_current_object()
+    language = lang()
     found = {}
 
     def say(agent, state, note):
@@ -340,44 +375,43 @@ def run_agents(trip, user_id, secret):
 
     def guide():
         """Runs next to the others, on a thread of its own."""
-        say("guide", "working", "Reading the travel guide")
+        say("guide", "working", t("Reading the travel guide"))
         try:
-            found["ideas"] = guide_agent(secret, trip)
+            found["ideas"], found["spare"] = guide_agent(secret, trip)
         except ai.AIError:
             found["ideas"] = []
         if found["ideas"]:
-            say("guide", "done", "Found {} ideas in {}".format(
-                len(found["ideas"]), trip["town"]))
+            say("guide", "done", t("Found {} ideas in {}",
+                                   len(found["ideas"]), t(trip["town"])))
         else:
-            say("guide", "failed", "Couldn't find ideas this time")
+            say("guide", "failed", t("Couldn't find ideas this time"))
 
     def stays():
         """Calendar, scout and budget need each other's results."""
-        say("calendar", "working", "Checking which places are free")
+        say("calendar", "working", t("Checking which places are free"))
         start, end, free = calendar_agent(trip)
         if not free:
-            say("calendar", "failed", "Nothing is free near these dates")
+            say("calendar", "failed", t("Nothing is free near these dates"))
             return
-        moved = "" if start == trip["check_in"] else \
-            ". The dates moved to {} {:%B}".format(start.day, start)
-        say("calendar", "done", "{} of the places in {} {} free{}".format(
-            len(free), trip["town"], "is" if len(free) == 1 else "are",
-            moved))
-        say("scout", "working", "Choosing the best matches")
+        say("calendar", "done", t("Free places in {}: {}", t(trip["town"]),
+                                  len(free)) + (
+            "" if start == trip["check_in"] else
+            ". " + t("The dates moved to {}", short_day(start))))
+        say("scout", "working", t("Choosing the best matches"))
         picks = scout_agent(secret, trip, free, start, end)
-        say("scout", "done", "Picked " + picks[0][0]["name"])
-        say("budget", "working", "Adding up the costs")
+        say("scout", "done", t("Picked {}", picks[0][0]["name"]))
+        say("budget", "working", t("Adding up the costs"))
         options = budget_agent(trip, picks, start, end)
         left = options[0]["left"]
-        say("budget", "done", "${:,} for the stay, {}".format(
-            options[0]["price"]["total"],
-            "${:,} left for the days".format(left) if left >= 0
-            else "${:,} over budget".format(-left)))
+        say("budget", "done", t(
+            "${:,} for the stay, ${:,} left for the days" if left >= 0
+            else "${:,} for the stay, ${:,} over budget",
+            options[0]["price"]["total"], abs(left)))
         found.update(start=start, end=end, options=options)
 
     def work(job):
         with app.app_context():
-            g.user = None
+            g.user, g.lang = None, language
             try:
                 job()
             except Exception:
@@ -394,7 +428,7 @@ def run_agents(trip, user_id, secret):
         try:
             event = events.get(timeout=100)
         except queue.Empty:
-            yield ai.line(error="This took too long. Try again.")
+            yield ai.line(error=t("This took too long. Try again."))
             return
         if event is None:
             running -= 1
@@ -402,12 +436,13 @@ def run_agents(trip, user_id, secret):
             yield event
 
     if not found.get("options"):
-        yield ai.line(error="No place in {} is free around these dates for "
-                            "{} guests. Try other dates or fewer "
-                            "guests.".format(trip["town"], trip["guests"]))
+        yield ai.line(error=t(
+            "No place in {} is free around these dates for {}. Try other "
+            "dates or fewer guests.", t(trip["town"]),
+            count(trip["guests"], "guest")))
         return
     yield ai.line(agent="coordinator", state="working",
-                  note="Putting the days together")
+                  note=t("Putting the days together"))
     ideas = found.get("ideas") or []
     days = [found["start"] + timedelta(days=n)
             for n in range(trip["nights"] + 1)]
@@ -416,81 +451,22 @@ def run_agents(trip, user_id, secret):
         ideas, days, max(0, found["options"][0]["left"]) // trip["guests"])
     spending = sum(part["cost"] for day in schedule
                    for part in day["parts"]) * trip["guests"]
-    title = "{} in {}".format(
-        "1 night" if trip["nights"] == 1 else "{} nights".format(
-            trip["nights"]), trip["town"])
     plan = {"town": trip["town"], "guests": trip["guests"],
             "budget": trip["budget"], "wishes": trip["wishes"],
             "check_in": found["start"].isoformat(),
             "check_out": found["end"].isoformat(),
             "moved": found["start"] != trip["check_in"],
             "options": found["options"], "days": schedule,
+            "spare": left_over(ideas, schedule) + found.get("spare", []),
             "spending": spending}
     try:
         saved = db.one("insert into trips (user_id, title, plan) values "
                        "(%s, %s, %s) returning id", (
-                           user_id, title, Jsonb(plan)))
+                           user_id, trip_title(plan), Jsonb(plan)))
     except psycopg.Error:
         current_app.logger.exception("The plan couldn't be saved")
-        yield ai.line(error="The plan couldn't be saved. Try again.")
+        yield ai.line(error=t("The plan couldn't be saved. Try again."))
         return
     yield ai.line(agent="coordinator", state="done",
-                  note="Your schedule is ready")
+                  note=t("Your schedule is ready"))
     yield ai.line(trip="/trips/{}".format(saved["id"]))
-
-
-# -- Saved plans ------------------------------------------------------------
-
-
-def find_trip(trip_id):
-    """Returns one of this person's plans."""
-    ids = as_ids([trip_id])
-    trip = ids and db.one("select * from trips where id = %s and "
-                          "user_id = %s", (ids[0], current_user()["id"]))
-    if not trip:
-        abort(404)
-    return trip
-
-
-@bp.get("/trips/<trip_id>")
-@signed_in
-def trip_page(trip_id):
-    """Shows a plan. Whether the places are still free is checked again."""
-    trip = find_trip(trip_id)
-    plan = trip["plan"]
-    start, end = as_date(plan["check_in"]), as_date(plan["check_out"])
-    for option in plan["options"]:
-        place = catalog.find(option["id"])
-        option["free"] = bool(
-            place and place["status"] == "published" and
-            start >= date.today() and
-            not catalog.booked_nights(place["id"], start, end))
-    for day in plan["days"]:
-        day["day"] = as_date(day["date"])
-    return render_template("trip.html", trip=trip, plan=plan, start=start,
-                           end=end)
-
-
-@bp.get("/trips/<trip_id>.ics")
-@signed_in
-def trip_file(trip_id):
-    """A plan as a file for calendar apps."""
-    trip = find_trip(trip_id)
-    events = []
-    for day in trip["plan"]["days"]:
-        start = as_date(day["date"])
-        for part in day["parts"]:
-            events.append((start, start + timedelta(days=1),
-                           "{}: {}".format(part["time"], part["name"]),
-                           part["area"] or trip["plan"]["town"],
-                           "{}-{}-{}".format(trip["id"], day["date"],
-                                             part["time"].lower())))
-    return ics(events, "trip.ics")
-
-
-@bp.post("/trips/<trip_id>/delete")
-@signed_in
-def delete_trip(trip_id):
-    """Deletes a plan."""
-    db.run("delete from trips where id = %s", (find_trip(trip_id)["id"],))
-    return redirect("/plan?done=trip-deleted", 303)

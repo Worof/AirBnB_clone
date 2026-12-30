@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}{{ t("Messages") }} | hbnb{% endblock %}
+{% block content %}
+<div class="wrap narrow"><h1>{{ t("Messages") }}</h1>
+{% if threads %}<ul class="inbox">{% for m in threads %}<li{% if m.unread %} class="new"{% endif %}><a href="/messages/{{ m.place_id }}/{{ m.guest_id }}#end"><b>{{ m.host if m.as_guest else m.guest }}</b> <span class="hint">{{ m.place }}{{ t(", ") }}{{ m.created_at | short_day }}</span>{% if m.unread %} <span class="dot">{{ m.unread }}</span>{% endif %}<br><span dir="auto">{{ m.text | truncate(110) }}</span></a></li>{% endfor %}</ul>
+{% else %}<div class="empty"><img src="/art/empty.svg" alt="" width="240" height="150"><p>{{ t("Questions to hosts and guests show up here.") }}</p><a class="button" href="/stays">{{ t("Find a place") }}</a></div>{% endif %}</div>
+{% endblock %}

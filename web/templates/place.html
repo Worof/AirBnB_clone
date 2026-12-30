@@ -1,15 +1,16 @@
 {% extends "base.html" %}
-{% from "_parts.html" import rating, stars, picture %}
-{% block title %}{{ place.name }}, {{ place.city }} | hbnb{% endblock %}
+{% from "_parts.html" import rating, stars, picture, where, heart, map, map_files %}
+{% block title %}{{ place.name }}, {{ t(place.city) }} | hbnb{% endblock %}
 {% block description %}{{ place.description | truncate(150) }}{% endblock %}
 {% block robots %}{% if place.status != "published" %}<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block image %}{% if place.cover and place.cover.url %}{{ place.cover | photo(1200) }}{% else %}{{ request.url_root }}images/share.png{% endif %}{% endblock %}
+{% block head %}{% if spots %}{{ map_files() }}{% endif %}{% endblock %}
 {% block content %}
 <div class="wrap place">
-    {% if place.status != "published" %}<p class="notice still">Only you can see this page. {{ {"pending": "The listing is waiting for approval.", "paused": "The listing is paused.", "rejected": "The listing wasn't approved. Change it to send it again."}[place.status] }}</p>{% endif %}
+    {% if place.status != "published" %}<p class="notice still">{{ t("Only you can see this page.") }} {{ {"pending": t("The listing is waiting for approval."), "paused": t("The listing is paused."), "rejected": t("The listing wasn't approved. Change it to send it again.")}[place.status] }}</p>{% endif %}
     <div class="title">
-        <div><h1>{{ place.name }}</h1><p>{{ place.kind }} in {{ place.city }}, {{ place.state }} {{ rating(place) }}</p></div>
-        <form method="post" action="/places/{{ place.id }}/save" class="save wide"><input type="hidden" name="back" value="/places/{{ place.id }}"><button class="quiet" aria-pressed="{{ 'true' if place.saved else 'false' }}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 20.500S3.500 15 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 6-8.500 11.500-8.500 11.500z"/></svg><span>{{ "Saved" if place.saved else "Save" }}</span></button></form>
+        <div><h1>{{ place.name }}</h1><p>{{ where(place) }} {{ rating(place) }}</p></div>
+        <form method="post" action="/places/{{ place.id }}/save" class="save wide"><input type="hidden" name="back" value="/places/{{ place.id }}"><button class="quiet" aria-pressed="{{ 'true' if place.saved else 'false' }}">{{ heart(22) }}<span>{{ t("Saved") if place.saved else t("Save") }}</span></button></form>
     </div>
     {% if photos %}
     <div class="gallery n{{ [photos | length, 5] | min }}">
@@ -18,43 +19,45 @@
     {% endif %}
     <div class="split">
         <div>
-            <ul class="facts"><li>{{ place.max_guest | count("guest") }}</li><li>{{ place.number_rooms | count("bedroom") }}</li><li>{{ place.number_bathrooms | count("bathroom") }}</li>{% if place.host %}<li>Hosted by {{ place.host }}</li>{% endif %}</ul>
+            <ul class="facts"><li>{{ place.max_guest | count("guest") }}</li><li>{{ place.number_rooms | count("bedroom") }}</li><li>{{ place.number_bathrooms | count("bathroom") }}</li>{% if place.host %}<li>{{ t("Hosted by {}", place.host) }}</li>{% endif %}</ul>
             <div class="about">
-                {% for part in place.description.split("\n") if part.strip() %}<p>{{ part }}</p>{% endfor %}
+                {% for part in place.description.split("\n") if part.strip() %}<p dir="auto">{{ part }}</p>{% endfor %}
                 {% if place.art %}<img src="/art/{{ place.art }}.svg" alt="" height="150" loading="lazy">{% endif %}
             </div>
-            {% if amenities %}<h2>What it has</h2><ul class="has">{% for name in amenities %}<li>{{ name }}</li>{% endfor %}</ul>{% endif %}
-            <h2 id="dates">When it's free</h2>
-            <p class="hint">Pick your check-in day, then your check-out day. Crossed-out nights are taken.</p>
+            {% if amenities %}<h2>{{ t("What it has") }}</h2><ul class="has">{% for name in amenities %}<li>{{ t(name) }}</li>{% endfor %}</ul>{% endif %}
+            <h2 id="dates">{{ t("When it's free") }}</h2>
+            <p class="hint">{{ t("Pick your check-in day, then your check-out day. Crossed-out nights are taken.") }}</p>
             <div class="calendar" data-calendar>
                 {% for month in months %}
                 <table><caption>{{ month.title }}</caption>
-                    <thead><tr>{% for d, long in [("Mo", "Monday"), ("Tu", "Tuesday"), ("We", "Wednesday"), ("Th", "Thursday"), ("Fr", "Friday"), ("Sa", "Saturday"), ("Su", "Sunday")] %}<th scope="col" abbr="{{ long }}">{{ d }}</th>{% endfor %}</tr></thead>
-                    <tbody>{% for week in month.days | batch(7, none) %}<tr>{% for day in week %}<td>{% if day %}<button type="button" data-day="{{ day.date }}"{% if not day.free %} data-taken{% endif %}{% if day.date < today %} disabled{% endif %} aria-label="{{ day.date | day }}{% if not day.free and day.date >= today %}, night taken{% endif %}">{{ day.date.day }}</button>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+                    <thead><tr>{% for d, long in [(t("Mo"), t("Monday")), (t("Tu"), t("Tuesday")), (t("We"), t("Wednesday")), (t("Th"), t("Thursday")), (t("Fr"), t("Friday")), (t("Sa"), t("Saturday")), (t("Su"), t("Sunday"))] %}<th scope="col" abbr="{{ long }}">{{ d }}</th>{% endfor %}</tr></thead>
+                    <tbody>{% for week in month.days | batch(7, none) %}<tr>{% for day in week %}<td>{% if day %}<button type="button" data-day="{{ day.date }}"{% if not day.free %} data-taken{% endif %}{% if day.date < today %} disabled{% endif %} aria-label="{{ day.date | day }}{% if not day.free and day.date >= today %}, {{ t("night taken") }}{% endif %}">{{ day.date.day }}</button>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
                 </table>
                 {% endfor %}
             </div>
-            <h2 id="reviews">Reviews</h2>
+            {% if spots %}<h2>{{ t("Where it is") }}</h2>{{ map(spots, t("Map")) }}<p class="hint">{{ t("The spot is approximate. The made-up places don't have a real address.") }}</p>{% endif %}
+            <h2 id="reviews">{{ t("Reviews") }}</h2>
             {% for review in reviews %}
             <article class="review">
-                <p>{{ stars(review.rating or 0) }} {% if review.is_sample %}<span class="tag">Sample review</span>{% else %}<b>{{ review.author or "Former guest" }}</b>, {{ review.created_at.strftime("%B %Y") }}{% endif %}</p>
-                <p>{{ review.text }}</p>
+                <p>{{ stars(review.rating or 0) }} {% if review.is_sample %}<span class="tag">{{ t("Sample review") }}</span>{% else %}<b>{{ review.author or t("Former guest") }}</b>, {{ review.created_at | month }}{% endif %}</p>
+                <p dir="auto">{{ review.text }}</p>
             </article>
-            {% else %}<p>No reviews yet. Guests can write one after their stay.</p>{% endfor %}
-            {% if reviews and place.only_samples %}<p class="hint">Sample reviews were written for this demo. They aren't from real guests.</p>{% endif %}
+            {% else %}<p>{{ t("No reviews yet. Guests can write one after their stay.") }}</p>{% endfor %}
+            {% if reviews and place.only_samples %}<p class="hint">{{ t("Sample reviews were written for this demo. They aren't from real guests.") }}</p>{% endif %}
         </div>
         <form class="reserve" action="/places/{{ place.id }}/book" method="get" data-price="{{ place.price_by_night }}" data-cleaning="{{ place.cleaning_fee }}">
-            <p><b class="big">${{ "{:,}".format(place.price_by_night) }}</b> a night</p>
+            <p><b class="big">${{ "{:,}".format(place.price_by_night) }}</b> {{ t("a night") }}</p>
             <div class="pair">
-                <div class="field"><label for="b-in">Check in</label><input id="b-in" type="date" name="check_in" required min="{{ today }}" value="{{ filters.check_in or '' }}" data-in></div>
-                <div class="field"><label for="b-out">Check out</label><input id="b-out" type="date" name="check_out" required min="{{ today }}" value="{{ filters.check_out or '' }}" data-out></div>
+                <div class="field"><label for="b-in">{{ t("Check in") }}</label><input id="b-in" type="date" name="check_in" required min="{{ today }}" value="{{ filters.check_in or '' }}" data-in></div>
+                <div class="field"><label for="b-out">{{ t("Check out") }}</label><input id="b-out" type="date" name="check_out" required min="{{ today }}" value="{{ filters.check_out or '' }}" data-out></div>
             </div>
-            <div class="field"><label for="b-guests">Guests</label><input id="b-guests" type="number" name="guests" required min="1" max="{{ place.max_guest }}" value="{{ [filters.guests or 1, place.max_guest] | min }}"></div>
+            <div class="field"><label for="b-guests">{{ t("Guests") }}</label><input id="b-guests" type="number" name="guests" required min="1" max="{{ place.max_guest }}" value="{{ [filters.guests or 1, place.max_guest] | min }}"></div>
             <dl class="sums" hidden></dl>
-            <button>Check and book</button>
-            <p class="hint">Nothing is charged. You'll see the total before you confirm.</p>
+            <button>{{ t("Check and book") }}</button>
+            <p class="hint">{{ t("You'll see the total before you confirm. Payment is with pretend money.") }}</p>
+            <p><a href="/messages/start/{{ place.id }}">{{ t("Message the host") }}</a></p>
         </form>
     </div>
 </div>
-<dialog class="viewer" aria-label="Photo"><img alt=""><div><button type="button" data-prev>Previous</button><p></p><button type="button" data-next>Next</button><button type="button" data-shut>Close</button></div></dialog>
+<dialog class="viewer" aria-label="{{ t("Photo") }}"><img alt=""><div><button type="button" data-prev>{{ t("Previous") }}</button><p></p><button type="button" data-next>{{ t("Next") }}</button><button type="button" data-shut>{{ t("Close") }}</button></div></dialog>
 {% endblock %}

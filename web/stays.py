@@ -3,9 +3,10 @@ from datetime import date, timedelta
 import psycopg
 from flask import (Blueprint, Response, abort, redirect, render_template,
                    request, url_for)
-from web import catalog, db, security
+from web import catalog, db, mail, pay, security
 from web.accounts import current_user, signed_in
 from web.forms import Form, as_date, as_ids, as_number
+from web.words import count, lang, t
 
 bp = Blueprint("stays", __name__)
 LONGEST = 30
@@ -24,22 +25,52 @@ def quote(place, check_in, check_out):
 def problem(place, check_in, check_out, guests):
     """Says what is wrong with a stay, or returns None."""
     if not check_in or not check_out:
-        return "Choose a check-in and a check-out date."
+        return t("Choose a check-in and a check-out date.")
     if check_in < date.today():
-        return "Check-in can't be in the past."
+        return t("Check-in can't be in the past.")
     if check_out <= check_in:
-        return "Check-out has to be after check-in."
+        return t("Check-out has to be after check-in.")
     if (check_out - check_in).days > LONGEST:
-        return "Stays can be up to {} nights.".format(LONGEST)
+        return t("Stays can be up to {} nights.", LONGEST)
     if check_in > date.today() + timedelta(days=365):
-        return "Choose dates within the next year."
+        return t("Choose dates within the next year.")
     if not guests or guests > place["max_guest"]:
-        return "This place takes up to {} {}.".format(
-            place["max_guest"],
-            "guest" if place["max_guest"] == 1 else "guests")
+        return t("This place takes up to {}.",
+                 count(place["max_guest"], "guest"))
+    pay.release_holds()
     if catalog.booked_nights(place["id"], check_in, check_out):
-        return "Some of these nights are already booked. Choose other dates."
+        return t("Some of these nights are already booked. Choose other "
+                 "dates.")
+    me = current_user()
+    if me and place["user_id"] == me["id"]:
+        return t("This is your own place, so you can't book it.")
     return None
+
+
+def make_booking(place, me, check_in, check_out, guests, total):
+    """Books a stay that the person confirmed at `total` dollars.
+
+    Returns the problem and the booking's id; one of them is None. The
+    nights are held for half an hour, until the booking is paid.
+    """
+    error = problem(place, check_in, check_out, guests)
+    if error:
+        return error, None
+    security.limit("book", me["id"], 20, 60)
+    if total != quote(place, check_in, check_out)["total"]:
+        return t("The price has changed. Check it, then confirm again."), None
+    try:
+        return None, db.one(
+            "insert into bookings (place_id, user_id, check_in, check_out, "
+            "guests, price_by_night, cleaning_fee, payment, hold_until) "
+            "values (%s, %s, %s, %s, %s, %s, %s, 'pending', now() + "
+            "interval '35 minutes') returning id",
+            (place["id"], me["id"], check_in, check_out, guests,
+             place["price_by_night"], place["cleaning_fee"]))["id"]
+    except psycopg.errors.ExclusionViolation:
+        # Someone else confirmed while this person was reading.
+        return t("Someone just booked some of these nights. Choose other "
+                 "dates."), None
 
 
 @bp.route("/places/<place_id>/book", methods=["GET", "POST"])
@@ -52,39 +83,19 @@ def book(place_id):
     check_in, check_out = as_date(request.values.get("check_in")), \
         as_date(request.values.get("check_out"))
     guests = as_number(request.values.get("guests"), 1, 50)
-    error = problem(place, check_in, check_out, guests)
-    if place["user_id"] == me["id"]:
-        error = "This is your own place, so you can't book it."
-    price = None
-    if not error:
-        price = quote(place, check_in, check_out)
-        if request.method == "POST":
-            security.limit("book", me["id"], 20, 60)
-            if as_number(request.form.get("total"), 0, 10 ** 9) != \
-                    price["total"]:
-                error = "The price has changed. Check it, then confirm again."
-            else:
-                error = save_booking(place, me, check_in, check_out, guests)
-                if not error:
-                    return redirect("/bookings?done=booked", 303)
+    if request.method == "POST":
+        error, booking_id = make_booking(
+            place, me, check_in, check_out, guests,
+            as_number(request.form.get("total"), 0, 10 ** 9))
+        if booking_id:
+            return redirect("/bookings/{}/pay".format(booking_id), 303)
+    else:
+        error = problem(place, check_in, check_out, guests)
+    price = None if problem(place, check_in, check_out, guests) else \
+        quote(place, check_in, check_out)
     return render_template(
         "book.html", place=place, check_in=check_in, check_out=check_out,
         guests=guests, price=price, error=error), 422 if error else 200
-
-
-def save_booking(place, me, check_in, check_out, guests):
-    """Stores a booking. Returns the problem, if there is one."""
-    try:
-        db.run("insert into bookings (place_id, user_id, check_in, "
-               "check_out, guests, price_by_night, cleaning_fee) "
-               "values (%s, %s, %s, %s, %s, %s, %s)",
-               (place["id"], me["id"], check_in, check_out, guests,
-                place["price_by_night"], place["cleaning_fee"]))
-    except psycopg.errors.ExclusionViolation:
-        # Someone else confirmed while this person was reading.
-        return "Someone just booked some of these nights. " \
-            "Choose other dates."
-    return None
 
 
 BOOKING = """
@@ -103,27 +114,33 @@ BOOKING = """
 """
 
 
+def booking_query():
+    """Returns the query for bookings, in the visitor's language."""
+    return BOOKING.replace("p.name, ", "coalesce(p.name_ar, p.name) as "
+                           "name, ", 1) if lang() == "ar" else BOOKING
+
+
 @bp.get("/bookings")
 @signed_in
 def bookings():
     """Lists this person's bookings."""
-    mine = db.rows(BOOKING + "where b.user_id = %s order by b.check_in desc "
-                   "limit 200", (current_user()["id"],))
+    pay.release_holds()
+    mine = db.rows(booking_query() + "where b.user_id = %s order by "
+                   "b.check_in desc limit 200", (current_user()["id"],))
     today = date.today()
+    active = [b for b in mine if b["status"] == "confirmed"]
     return render_template("bookings.html", groups=[
-        ("Coming up", sorted((b for b in mine if b["status"] == "confirmed"
-                              and b["check_out"] > today),
-                             key=lambda b: b["check_in"])),
-        ("Past stays", [b for b in mine if b["status"] == "confirmed"
-                        and b["check_out"] <= today]),
-        ("Cancelled", [b for b in mine if b["status"] == "cancelled"]),
+        (t("Coming up"), [b for b in reversed(active)
+                          if b["check_out"] > today]),
+        (t("Past stays"), [b for b in active if b["check_out"] <= today]),
+        (t("Cancelled"), [b for b in mine if b["status"] == "cancelled"]),
     ], any=bool(mine))
 
 
 def find_booking(booking_id):
     """Returns a booking that this person made or hosts."""
     ids, me = as_ids([booking_id]), current_user()
-    booking = ids and db.one(BOOKING + "where b.id = %s", (ids[0],))
+    booking = ids and db.one(booking_query() + "where b.id = %s", (ids[0],))
     if not booking or me["id"] not in (booking["user_id"],
                                        booking["host_id"]):
         abort(404)
@@ -135,12 +152,32 @@ def find_booking(booking_id):
 def cancel(booking_id):
     """Cancels a booking, before it starts."""
     booking = find_booking(booking_id)
-    db.run("update bookings set status = 'cancelled', updated_at = now() "
-           "where id = %s and status = 'confirmed' and "
-           "check_in > current_date", (booking["id"],))
+    try:
+        cancel_booking(booking)
+    except pay.PaymentError:
+        return render_template(
+            "message.html", title=t("The booking wasn't cancelled"),
+            text=t("The refund couldn't be made right now. Try again in a "
+                   "few minutes."), back="/bookings"), 503
     page = "/bookings" if booking["user_id"] == current_user()["id"] \
         else "/hosting"
     return redirect(page + "?done=cancelled", 303)
+
+
+def cancel_booking(booking):
+    """Cancels a booking that hasn't started, and refunds it."""
+    if booking["status"] != "confirmed" or \
+            booking["check_in"] <= date.today():
+        return False
+    pay.refund(booking)
+    if not db.one("update bookings set status = 'cancelled', payment = case "
+                  "payment when 'paid' then 'refunded' else payment end, "
+                  "updated_at = now() where id = %s and status = "
+                  "'confirmed' returning id", (booking["id"],)):
+        return False
+    if booking["payment"] != "pending":
+        mail.about_booking(booking["id"], "cancelled")
+    return True
 
 
 @bp.get("/bookings/<booking_id>.ics")
@@ -149,7 +186,7 @@ def calendar_file(booking_id):
     """A booking as a file for calendar apps."""
     booking = find_booking(booking_id)
     return ics([(booking["check_in"], booking["check_out"],
-                 "Stay: " + booking["name"], booking["city"] or "",
+                 t("Stay: {}", booking["name"]), t(booking["city"]),
                  str(booking["id"]))], "stay.ics")
 
 
@@ -196,7 +233,7 @@ def review(booking_id):
     form = Form(request.form)
     if request.method == "POST":
         rating = form.number("rating", 1, 5)
-        text = form.text("text", "a few words about the stay", 1500)
+        text = form.text("text", t("a few words about the stay"), 1500)
         if not form.errors:
             db.run("insert into reviews (id, place_id, user_id, booking_id, "
                    "rating, text) values (gen_random_uuid(), %s, %s, %s, "
@@ -232,7 +269,7 @@ def save(place_id):
 def saved():
     """Lists the saved places."""
     places = db.rows(
-        "select" + catalog.FIELDS + catalog.SOURCE + "join favourites fv on "
+        "select" + catalog.fields() + catalog.SOURCE + "join favourites fv on "
         "fv.place_id = p.id and fv.user_id = %(me)s where p.status = "
         "'published' order by fv.created_at desc limit 200",
         {"me": current_user()["id"]})

@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% from "_parts.html" import picture %}
-{% block title %}Book {{ place.name }} | hbnb{% endblock %}
+{% from "_parts.html" import picture, where %}
+{% block title %}{{ t("Book {}", place.name) }} | hbnb{% endblock %}
 {% block content %}
 <div class="wrap narrow">
-    <h1>{{ "Check and confirm" if price else "Choose other dates" }}</h1>
+    <h1>{{ t("Check and confirm") if price else t("Choose other dates") }}</h1>
     {% if error %}<p class="error box" role="alert">{{ error }}</p>{% endif %}
     <div class="stub">
         {% if place.cover %}{{ picture(place.cover, 400, "160px") }}{% endif %}
-        <div><h2>{{ place.name }}</h2><p>{{ place.kind }} in {{ place.city }}, {{ place.state }}</p>
-        {% if price %}<p><b>{{ check_in | day }}</b> to <b>{{ check_out | day }}</b><br>{{ guests | count("guest") }}</p>{% endif %}</div>
+        <div><h2>{{ place.name }}</h2><p>{{ where(place) }}</p>
+        {% if price %}<p><b>{{ t("{} to {}", check_in | day, check_out | day) }}</b><br>{{ guests | count("guest") }}</p>{% endif %}</div>
     </div>
     {% if price %}
-    <dl class="sums"><div><dt>${{ "{:,}".format(price.price) }} for {{ price.nights | count("night") }}</dt><dd>${{ "{:,}".format(price.stay) }}</dd></div><div><dt>Cleaning</dt><dd>${{ "{:,}".format(price.cleaning) }}</dd></div><div class="total"><dt>Total</dt><dd>${{ "{:,}".format(price.total) }}</dd></div></dl>
-    <form method="post"><input type="hidden" name="check_in" value="{{ check_in }}"><input type="hidden" name="check_out" value="{{ check_out }}"><input type="hidden" name="guests" value="{{ guests }}"><input type="hidden" name="total" value="{{ price.total }}"><input type="hidden" name="back" value="/places/{{ place.id }}"><button>Confirm booking</button> <a class="button quiet" href="/places/{{ place.id }}?check_in={{ check_in }}&amp;check_out={{ check_out }}&amp;guests={{ guests }}">Change</a></form>
-    <p class="hint">Free to cancel until the day before check-in. This is a demo, so no payment is taken and the stay isn't real.</p>
-    {% else %}<p><a class="button" href="/places/{{ place.id }}#dates">See when it's free</a></p>{% endif %}
+    <dl class="sums"><div><dt>{{ t("${} for {}", "{:,}".format(price.price), price.nights | count("night")) }}</dt><dd>${{ "{:,}".format(price.stay) }}</dd></div><div><dt>{{ t("Cleaning") }}</dt><dd>${{ "{:,}".format(price.cleaning) }}</dd></div><div class="total"><dt>{{ t("Total") }}</dt><dd>${{ "{:,}".format(price.total) }}</dd></div></dl>
+    <form method="post"><input type="hidden" name="check_in" value="{{ check_in }}"><input type="hidden" name="check_out" value="{{ check_out }}"><input type="hidden" name="guests" value="{{ guests }}"><input type="hidden" name="total" value="{{ price.total }}"><input type="hidden" name="back" value="/places/{{ place.id }}"><button>{{ t("Confirm booking") }}</button> <a class="button quiet" href="/places/{{ place.id }}?check_in={{ check_in }}&amp;check_out={{ check_out }}&amp;guests={{ guests }}">{{ t("Change") }}</a></form>
+    <p class="hint">{{ t("Next comes a payment with pretend money. You can cancel until the day before check-in and get it back. The stay isn't real.") }}</p>
+    {% else %}<p><a class="button" href="/places/{{ place.id }}#dates">{{ t("See when it's free") }}</a></p>{% endif %}
 </div>
 {% endblock %}

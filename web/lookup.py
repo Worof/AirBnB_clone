@@ -161,8 +161,19 @@ def listings(title, text):
             "kind": kind, "name": name[:100], "area": area[:80],
             "about": about[:400], "price": plain(
                 fields.get("price", ""))[:120],
-            "hours": plain(fields.get("hours", ""))[:120], "url": address})
+            "hours": plain(fields.get("hours", ""))[:120], "url": address,
+            "at": position(fields)})
     return found
+
+
+def position(fields):
+    """Returns the latitude and longitude of a listing, if it has them."""
+    try:
+        spot = [round(float(fields["lat"]), 5),
+                round(float(fields["long"]), 5)]
+    except (KeyError, ValueError):
+        return None
+    return spot if abs(spot[0]) <= 90 and abs(spot[1]) <= 180 else None
 
 
 def _fields(text, start):

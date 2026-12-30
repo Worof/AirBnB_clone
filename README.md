@@ -4,7 +4,7 @@ A demo of a booking site for short stays: **https://worof-hbnb.vercel.app**
 
 It began as a school exercise with a command interpreter and a few static
 pages. This is a student project and has nothing to do with Airbnb. The stays
-are made up, no payment is taken, and reviews that were written for the demo
+are made up, no real money is taken, and reviews that were written for the demo
 are labelled "Sample review".
 
 ## What it does
@@ -12,13 +12,20 @@ are labelled "Sample review".
 - **Search** by date, guests, price, area, kind of place and amenities. Only
   places that are free on the dates show up.
 - **Book and cancel.** The database refuses two bookings for the same night,
-  even if two people confirm in the same moment.
-- **Host.** Add listings with photos. An admin approves them before guests
-  see them.
+  even if two people confirm in the same moment. Unpaid nights are held for
+  half an hour.
+- **Pay** with a pretend card, or on Stripe in test mode.
+- **Host.** Add listings with photos, see what they earn, and let an agent
+  suggest a price. An admin approves listings before guests see them.
+- **Messages** between guests and hosts, with drafts by AI for the host.
 - **Review** a stay once it's over, and save places for later.
-- **Assistant.** A chat that searches the listings, checks dates and prices,
-  and looks things up on the web.
-- **Trip planner.** Five agents work on one schedule:
+- **Assistant.** A chat that searches the listings, looks things up online and
+  prepares bookings, cancellations and changes. They only happen when the
+  person presses Confirm.
+- **Maps** of the stays and of each trip.
+- **English and Arabic**, with a right-to-left layout.
+- **Trip planner.** Five agents work on one schedule, which can then be changed
+  by hand or with a sentence, and shared with a private link:
 
 | Agent | Its job | How |
 | --- | --- | --- |
@@ -89,6 +96,15 @@ database, so they skip that step.
   Wikivoyage and Wikipedia. They need no key.
 - Daily limits in `web/assistant.py` and `web/planner.py` keep the AI use
   small.
+- Map tiles come from OpenStreetMap, whose free servers are for light use.
+
+These settings are optional:
+
+| Setting | What it switches on |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Stripe's payment page. Only test keys (`sk_test_`) are accepted. |
+| `SMTP_USER`, `SMTP_PASSWORD` | Mail about bookings, messages and forgotten passwords. For Gmail: the address and an [app password](https://myaccount.google.com/apppasswords). |
+| `SMTP_HOST`, `MAIL_FROM` | Another mail server, or another sender. |
 
 ### Manage the live data
 
@@ -113,7 +129,21 @@ the listings that wait for approval.
 - Sign-ins, sign-ups, uploads and AI requests are limited.
 - Uploaded photos are decoded and saved again, which removes hidden data such
   as the location.
-- The AI agents can read listings, but can't book, change or delete anything.
+- The AI can only prepare a booking or a change. The code describes it on a
+  card, and checks everything again when the person confirms.
+- A shared trip shows the plan, but not the budget, the wishes or a name.
+
+## Languages
+
+The English texts in the code are the keys, and `web/arabic.py` holds the
+Arabic ones. A test fails when one is missing.
+
+## Is the AI any good?
+
+`web/checks.py` asks the assistant 20 questions and marks the answers with
+fixed rules: every price, link and place has to come from the data. Admins run
+it under **Admin**. GitHub runs it every Monday if the repository has the
+secret `GEMINI_API_KEY`.
 
 ## Tests
 

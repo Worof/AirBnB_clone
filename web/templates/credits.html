@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_parts.html" import picture %}
-{% block title %}Photo credits | hbnb{% endblock %}
+{% block title %}{{ t("Photo credits") }} | hbnb{% endblock %}
 {% block content %}
-<div class="wrap"><h1>Photo credits</h1><p>The photos are by these photographers, from <a href="https://unsplash.com/license">Unsplash</a>. They show other places than the made-up listings. The drawings were made for this site.</p>
-<ul class="credits">{% for photo in photos %}<li>{{ picture(photo, 400, "220px") }}<a href="{{ photo.credit_url }}">{{ photo.credit }}</a></li>{% endfor %}</ul></div>
+<div class="wrap"><h1>{{ t("Photo credits") }}</h1><p>{{ t("The photos are by these photographers, from Unsplash. They show other places than the made-up listings. The drawings were made for this site.") }} <a href="https://unsplash.com/license">{{ t("Unsplash license") }}</a></p>
+<ul class="credits">{% for photo in photos %}<li>{{ picture(photo, 400, "220px") }}<a href="{{ photo.credit_url }}" dir="ltr">{{ photo.credit }}</a></li>{% endfor %}</ul></div>
 {% endblock %}

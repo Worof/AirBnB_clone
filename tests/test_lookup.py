@@ -8,6 +8,7 @@ from web import lookup
 
 PAGE = """== See ==
 * {{see | name=Citadel of [[Qaitbay|Qaitbay]] | address=Ras el-Tin
+| lat=31.213 | long=29.8852
 | price=Citadel {{EGP|150}} for foreigners | hours=Daily 9AM-8PM
 | content=Built in '''1477''' from the stone of the [[lighthouse]].<ref>x
 </ref> There&nbsp;are two entrances. }}
@@ -36,7 +37,9 @@ class TestLookup(unittest.TestCase):
             "price": "Citadel EGP 150 for foreigners",
             "about": "Built in 1477 from the stone of the lighthouse. "
                      "There are two entrances.",
-            "url": "https://en.wikivoyage.org/wiki/Alexandria"})
+            "url": "https://en.wikivoyage.org/wiki/Alexandria",
+            "at": [31.213, 29.8852]})
+        self.assertIsNone(found[1]["at"])
 
     def test_districts(self):
         """The guide sends Lagos on to Lagos City."""

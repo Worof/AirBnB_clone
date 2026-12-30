@@ -1,33 +1,51 @@
 {% extends "base.html" %}
+{% from "_parts.html" import map, map_files %}
 {% block title %}{{ trip.title }} | hbnb{% endblock %}
+{% block head %}{% if route %}{{ map_files() }}{% endif %}{% endblock %}
+{% macro slot_value(day, time) %}{{ day.date }}|{{ time }}{% endmacro %}
+{% macro pick(day, time, label) %}
+{% if plan.spare %}<form method="post" action="/trips/{{ trip.id }}/change"><input type="hidden" name="action" value="pick"><input type="hidden" name="slot" value="{{ slot_value(day, time) }}"><label>{{ label }}<select name="idea">{% for i in plan.spare %}<option value="{{ loop.index0 }}">{{ i.name }}{% if i.area %}{{ t(", ") }}{{ i.area }}{% endif %}</option>{% endfor %}</select></label><button class="quiet small">{{ t("Put it here") }}</button></form>{% endif %}
+{% endmacro %}
 {% block content %}
 {% set best = plan.options[0] %}
 <div class="wrap trip">
-    <div class="title"><div><h1>{{ trip.title }}</h1><p>{{ start | day }} to {{ end | day }}, {{ plan.guests | count("guest") }}</p></div>
-        <div class="actions"><a class="button quiet" href="/trips/{{ trip.id }}.ics">Add to calendar</a><form method="post" action="/trips/{{ trip.id }}/delete" data-confirm="Delete this plan?"><button class="quiet danger">Delete</button></form></div></div>
-    {% if plan.moved %}<p class="notice still">Nothing was free on the dates you asked for, so the calendar agent moved the trip a little.</p>{% endif %}
-    <h2>Where to stay</h2>
+    <div class="title"><div><h1>{{ trip.title }}</h1><p>{{ t("{} to {}", start | day, end | day) }}{{ t(", ") }}{{ plan.guests | count("guest") }}</p></div>
+        {% if mine %}<div class="actions"><a class="button quiet" href="/trips/{{ trip.id }}.ics">{{ t("Add to calendar") }}</a><form method="post" action="/trips/{{ trip.id }}/delete" data-confirm="{{ t("Delete this plan?") }}"><button class="quiet danger">{{ t("Delete") }}</button></form></div>{% endif %}</div>
+    {% if not mine %}<p class="notice still">{{ t("Someone shared this plan with you.") }} <a href="/plan">{{ t("Make your own") }}</a></p>{% endif %}
+    {% if plan.moved and mine %}<p class="notice still">{{ t("Nothing was free on the dates you asked for, so the calendar agent moved the trip a little.") }}</p>{% endif %}
+    {% if mine %}<form class="tell" data-tell="/api/trips/{{ trip.id }}/ask"><label for="wish">{{ t("Tell the agents what to change") }}</label><div><input id="wish" maxlength="300" required placeholder="{{ t("Make day 2 cheaper, or: more food, fewer museums") }}"><button>{{ t("Change the plan") }}</button></div><p role="status"></p></form>{% endif %}
+    {% if route %}{{ map(route, t("Map of the trip")) }}<p class="hint">{{ t("One color for each day, starting from the place you stay. The lines show the order, not the roads.") }}</p>{% endif %}
+    <h2>{{ t("Where to stay") }}</h2>
     <div class="options">
     {% for o in plan.options %}
         <article class="option">
             {% if o.photo %}<img src="{{ o.photo.replace('w=160&h=120', 'w=600&h=360') }}" alt="" loading="lazy">{% endif %}
             <h3><a href="/places/{{ o.id }}">{{ o.name }}</a></h3>
-            {% if o.reason %}<p>{{ o.reason }}</p>{% endif %}
-            <p><b>${{ "{:,}".format(o.price.total) }}</b> for the stay, {% if o.left >= 0 %}${{ "{:,}".format(o.left) }} left for the days{% else %}${{ "{:,}".format(-o.left) }} over budget{% endif %}</p>
-            {% if o.free %}<a class="button{% if not loop.first %} quiet{% endif %}" href="/places/{{ o.id }}/book?check_in={{ plan.check_in }}&amp;check_out={{ plan.check_out }}&amp;guests={{ plan.guests }}">Book this stay</a>{% else %}<p class="hint">No longer free on these dates.</p>{% endif %}
+            {% if o.reason %}<p dir="auto">{{ o.reason }}</p>{% endif %}
+            <p><b>${{ "{:,}".format(o.price.total) }}</b> {{ t("for the stay") }}{% if mine %}{{ t(", ") }}{{ t("${} left for the days", "{:,}".format(o.left)) if o.left >= 0 else t("${} over budget", "{:,}".format(-o.left)) }}{% endif %}</p>
+            {% if o.free %}<a class="button{% if not loop.first %} quiet{% endif %}" href="/places/{{ o.id }}/book?check_in={{ plan.check_in }}&amp;check_out={{ plan.check_out }}&amp;guests={{ plan.guests }}">{{ t("Book this stay") }}</a>{% else %}<p class="hint">{{ t("No longer free on these dates.") }}</p>{% endif %}
         </article>
     {% endfor %}
     </div>
-    <h2>Day by day</h2>
-    {% if plan.days | selectattr("parts") | list %}
+    <h2>{{ t("Day by day") }}</h2>
     <ol class="days">
     {% for day in plan.days %}
-        <li><h3>{{ day.day.strftime("%A") }} <small>{{ day.day | day }}</small></h3>{% if day.title %}<p class="theme">{{ day.title }}</p>{% endif %}
-            {% if day.parts %}<dl>{% for part in day.parts %}<div class="{{ part.time | lower }}"><dt>{{ part.time }}</dt><dd><b>{% if part.url %}<a href="{{ part.url }}" rel="noopener nofollow" target="_blank">{{ part.name }}</a>{% else %}{{ part.name }}{% endif %}</b>{% if part.area %}, {{ part.area }}{% endif %}<br>{{ part.about }}{% if part.tip %} {{ part.tip }}{% endif %}<br><span class="hint">{% if part.cost %}About ${{ part.cost }} a person{% elif part.price %}Listed price: {{ part.price }}{% else %}Free, or no price listed{% endif %}</span></dd></div>{% endfor %}</dl>{% else %}<p>A free day.</p>{% endif %}</li>
+        <li id="d{{ day.date }}" class="c{{ loop.index0 % 7 }}"><h3>{{ day.day | weekday }} <small>{{ day.day | day }}</small></h3>{% if day.title %}<p class="theme" dir="auto">{{ day.title }}</p>{% endif %}
+            {% if day.slots %}<dl>{% for time, part in day.slots %}<div class="{{ time | lower }}"><dt>{{ t(time) }}</dt><dd>
+                {% if part %}<b>{% if part.url %}<a href="{{ part.url }}" rel="noopener nofollow" target="_blank">{{ part.name }}</a>{% else %}{{ part.name }}{% endif %}</b>{% if part.area %}{{ t(", ") }}{{ part.area }}{% endif %}<br><span dir="auto">{{ part.about }}{% if part.tip %} {{ part.tip }}{% endif %}</span><br><span class="hint">{% if part.cost %}{{ t("About ${} a person", part.cost) }}{% elif part.price %}{{ t("Listed price: {}", part.price) }}{% else %}{{ t("Free, or no price listed") }}{% endif %}</span>
+                {% if mine %}<details class="change"><summary>{{ t("Change") }}</summary>
+                    {{ pick(day, time, t("Swap it for")) }}
+                    <form method="post" action="/trips/{{ trip.id }}/change"><input type="hidden" name="action" value="move"><input type="hidden" name="slot" value="{{ slot_value(day, time) }}"><label>{{ t("Move it to") }}<select name="to">{% for other in plan.days %}{% for when, _ in other.slots if other.date != day.date or when != time %}<option value="{{ slot_value(other, when) }}">{{ t("{}, {}", other.day | weekday, t(when)) }}</option>{% endfor %}{% endfor %}</select></label><button class="quiet small">{{ t("Move") }}</button></form>
+                    <form method="post" action="/trips/{{ trip.id }}/change"><input type="hidden" name="action" value="remove"><input type="hidden" name="slot" value="{{ slot_value(day, time) }}"><button class="quiet danger small">{{ t("Remove") }}</button></form>
+                </details>{% endif %}
+                {% else %}<span class="hint">{{ t("Nothing planned") }}</span><details class="change"><summary>{{ t("Add something") }}</summary>{{ pick(day, time, t("Choose")) }}</details>{% endif %}
+            </dd></div>{% endfor %}</dl>{% else %}<p>{{ t("A free day.") }}</p>{% endif %}</li>
     {% endfor %}
     </ol>
-    <dl class="sums"><div><dt>{{ best.name }}</dt><dd>${{ "{:,}".format(best.price.total) }}</dd></div><div><dt>Things to do, estimated for {{ plan.guests | count("guest") }}</dt><dd>${{ "{:,}".format(plan.spending) }}</dd></div><div class="total"><dt>Together, out of ${{ "{:,}".format(plan.budget) }}</dt><dd>${{ "{:,}".format(best.price.total + plan.spending) }}</dd></div></dl>
-    <p class="hint">Things to do come from <a href="https://en.wikivoyage.org/wiki/{{ plan.town | urlencode }}" rel="noopener" target="_blank">Wikivoyage</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener" target="_blank">CC BY-SA 4.0</a>), shortened. Costs are rough guesses. Check hours and prices before you go.</p>
-    {% else %}<p>The local guide couldn't find ideas this time, so the days are open. <a href="/plan">Make another plan</a> to try again.</p>{% endif %}
+    {% if mine %}<dl class="sums"><div><dt>{{ best.name }}</dt><dd>${{ "{:,}".format(best.price.total) }}</dd></div><div><dt>{{ t("Things to do, estimated for {}", plan.guests | count("guest")) }}</dt><dd>${{ "{:,}".format(plan.spending) }}</dd></div><div class="total"><dt>{{ t("Together, out of ${}", "{:,}".format(plan.budget)) }}</dt><dd>${{ "{:,}".format(best.price.total + plan.spending) }}</dd></div></dl>{% endif %}
+    <p class="hint">{{ t("Things to do come from Wikivoyage, shortened. Costs are rough guesses. Check hours and prices before you go.") }} <a href="https://en.wikivoyage.org/wiki/{{ plan.town | urlencode }}" rel="noopener" target="_blank">Wikivoyage</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener" target="_blank">CC BY-SA 4.0</a></p>
+    {% if mine %}<section id="share"><h2>{{ t("Share this plan") }}</h2>
+    {% if trip.share_token %}<p>{{ t("Anyone with this link can see the plan and the stay, but not your budget, wishes or name.") }}</p><div class="copy"><input readonly aria-label="{{ t("Link") }}" dir="ltr" value="{{ request.url_root }}t/{{ trip.share_token }}"><button type="button" data-copy>{{ t("Copy") }}</button></div><form method="post" action="/trips/{{ trip.id }}/share"><input type="hidden" name="stop" value="1"><button class="plain">{{ t("Stop sharing") }}</button></form>
+    {% else %}<p>{{ t("Make a private link for the people you travel with.") }}</p><form method="post" action="/trips/{{ trip.id }}/share"><button class="quiet">{{ t("Make a link") }}</button></form>{% endif %}</section>{% endif %}
 </div>
 {% endblock %}

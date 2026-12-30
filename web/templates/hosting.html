@@ -1,21 +1,28 @@
 {% extends "base.html" %}
-{% from "_parts.html" import picture %}
-{% block title %}Hosting | hbnb{% endblock %}
+{% from "_parts.html" import picture, bars %}
+{% block title %}{{ t("Hosting") }} | hbnb{% endblock %}
 {% block content %}
 <div class="wrap narrow">
-    <div class="title"><h1>Your listings</h1><a class="button" href="/hosting/new">Add a listing</a></div>
+    {% if numbers %}
+    <h1>{{ t("${} this month", "{:,}".format(numbers.this_month)) }}</h1>
+    <p>{{ t("${} is booked for the two months after, and {}% of your next 30 nights are taken.", "{:,}".format(numbers.next), numbers.full) }}</p>
+    {{ bars(numbers) }}
+    <p class="hint">{{ t("Money by the month guests arrive in. Pretend money, like everything here.") }}</p>
+    {% endif %}
+    <div class="title spaced"><{{ "h2" if numbers else "h1" }}>{{ t("Your listings") }}</{{ "h2" if numbers else "h1" }}><a class="button" href="/hosting/new">{{ t("Add a listing") }}</a></div>
     {% for place in listings %}
     <article class="stub">
         {% if place.cover %}{{ picture(place.cover, 400, "160px") }}{% else %}<img src="/art/empty.svg" alt="" class="none">{% endif %}
         <div><h3><a href="/places/{{ place.id }}">{{ place.name }}</a></h3>
-        <p>{{ place.city }}, ${{ "{:,}".format(place.price_by_night) }} a night <span class="tag {{ place.status }}">{{ {"published": "On the site", "pending": "Waiting for approval", "paused": "Paused", "rejected": "Not approved"}[place.status] }}</span></p>
-        <div class="actions"><a class="button quiet" href="/hosting/{{ place.id }}">Edit</a>{% if place.status in ("published", "paused") %}<form method="post" action="/hosting/{{ place.id }}/pause"><button class="quiet">{{ "Pause" if place.status == "published" else "Resume" }}</button></form>{% endif %}<form method="post" action="/hosting/{{ place.id }}/delete" data-confirm="Delete this listing?"><button class="quiet danger">Delete</button></form></div></div>
+        <p>{{ t("{}, ${}", t(place.city), "{:,}".format(place.price_by_night)) }} {{ t("a night") }} <span class="tag {{ place.status }}">{{ {"published": t("On the site"), "pending": t("Waiting for approval"), "paused": t("Paused"), "rejected": t("Not approved")}[place.status] }}</span></p>
+        <div class="actions"><button type="button" class="quiet" data-price="{{ place.id }}">{{ t("Suggest a price") }}</button><a class="button quiet" href="/hosting/{{ place.id }}">{{ t("Edit") }}</a>{% if place.status in ("published", "paused") %}<form method="post" action="/hosting/{{ place.id }}/pause"><button class="quiet">{{ t("Pause") if place.status == "published" else t("Resume") }}</button></form>{% endif %}<form method="post" action="/hosting/{{ place.id }}/delete" data-confirm="{{ t("Delete this listing?") }}"><button class="quiet danger">{{ t("Delete") }}</button></form></div>
+        <div class="advice" role="status" hidden></div></div>
     </article>
-    {% else %}<div class="empty"><img src="/art/empty.svg" alt="" width="240" height="150"><p>List a place in a few minutes. It shows on the site once it's approved.</p></div>{% endfor %}
+    {% else %}<div class="empty"><img src="/art/empty.svg" alt="" width="240" height="150"><p>{{ t("List a place in a few minutes. It shows on the site once it's approved.") }}</p></div>{% endfor %}
     {% if guests %}
-    <h2>Guests coming</h2>
-    <div class="table"><table><thead><tr><th>Guest</th><th>Place</th><th>Dates</th><th>Guests</th><th>Total</th><th></th></tr></thead><tbody>
-    {% for b in guests %}<tr><td>{{ b.guest }}</td><td>{{ b.name }}</td><td>{{ b.check_in | day }} to {{ b.check_out | day }}</td><td>{{ b.guests }}</td><td>${{ "{:,}".format(b.total) }}</td><td>{% if b.check_in > today %}<form method="post" action="/bookings/{{ b.id }}/cancel" data-confirm="Cancel this guest's booking?"><button class="quiet danger">Cancel</button></form>{% endif %}</td></tr>{% endfor %}
+    <h2>{{ t("Guests coming") }}</h2>
+    <div class="table"><table><thead><tr><th>{{ t("Guest") }}</th><th>{{ t("Place") }}</th><th>{{ t("Dates") }}</th><th>{{ t("Guests") }}</th><th>{{ t("Total") }}</th><th></th></tr></thead><tbody>
+    {% for b in guests %}<tr><td><a href="/messages/{{ b.place_id }}/{{ b.user_id }}">{{ b.guest }}</a></td><td>{{ b.name }}</td><td>{{ t("{} to {}", b.check_in | day, b.check_out | day) }}</td><td>{{ b.guests }}</td><td>${{ "{:,}".format(b.total) }}{% if b.payment == "pending" %}<br><small>{{ t("Not paid yet") }}</small>{% endif %}</td><td>{% if b.check_in > today %}<form method="post" action="/bookings/{{ b.id }}/cancel" data-confirm="{{ t("Cancel this guest's booking?") }}"><button class="quiet danger">{{ t("Cancel") }}</button></form>{% endif %}</td></tr>{% endfor %}
     </tbody></table></div>
     {% endif %}
 </div>

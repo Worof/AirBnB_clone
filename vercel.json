@@ -13,7 +13,7 @@
   },
   "headers": [
     {
-      "source": "/(css|js)/(.*)",
+      "source": "/(css|js|leaflet)/(.*)",
       "headers": [
         {
           "key": "Cache-Control",

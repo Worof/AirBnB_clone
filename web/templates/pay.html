@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_parts.html" import picture %}
+{% block title %}{{ t("Payment") }} | hbnb{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+    <h1>{{ t("Pay ${}", "{:,}".format(booking.total)) }}</h1>
+    {% if error %}<p class="error box" role="alert">{{ error }}</p>{% endif %}
+    <div class="stub">
+        {% if booking.cover %}{{ picture(booking.cover, 400, "160px") }}{% endif %}
+        <div><h2>{{ booking.name }}</h2><p>{{ t("{} to {}", booking.check_in | day, booking.check_out | day) }}<br>{{ booking.guests | count("guest") }}</p><p class="hint">{{ t("These nights are held for you for half an hour.") }}</p></div>
+    </div>
+    <form method="post">
+        {% if stripe %}
+        <p>{{ t("Payment happens on Stripe, in test mode. Use the card number 4242 4242 4242 4242 with any future date and any code. Never type in a real card.") }}</p>
+        <button>{{ t("Continue to Stripe") }}</button>
+        {% else %}
+        <fieldset class="cards-pay"><legend>{{ t("Choose a pretend card") }}</legend>
+            <label><input type="radio" name="card" value="good" checked><span><b dir="ltr">•••• 4242</b> {{ t("Works") }}</span></label>
+            <label><input type="radio" name="card" value="bad"><span><b dir="ltr">•••• 0002</b> {{ t("Gets declined, to see what happens") }}</span></label>
+        </fieldset>
+        <button>{{ t("Pay ${}", "{:,}".format(booking.total)) }}</button>
+        <p class="hint">{{ t("This is pretend money. The site never asks for a real card.") }}</p>
+        {% endif %}
+    </form>
+    {% if booking.check_in > today %}<form method="post" action="/bookings/{{ booking.id }}/cancel"><button class="plain">{{ t("Cancel this booking") }}</button></form>{% endif %}
+</div>
+{% endblock %}

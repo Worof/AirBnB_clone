@@ -1,26 +1,27 @@
 {% extends "base.html" %}
 {% from "_parts.html" import field, error %}
-{% block title %}Account | hbnb{% endblock %}
+{% block title %}{{ t("Account") }} | hbnb{% endblock %}
 {% block content %}
 {% set user = me() %}
 <div class="wrap slim">
-    <h1>Account</h1>
-    {% if user.email %}<p>Signed in as {{ user.email }}</p>{% endif %}
-    <h2>Name</h2>
-    <form method="post" action="/account/name">{{ field(form, form.data if section == "name" else user, "first_name", "First name", extra='required maxlength="60"') }}{{ field(form, form.data if section == "name" else user, "last_name", "Last name", extra='maxlength="60"') }}<button>Save name</button></form>
+    <h1>{{ t("Account") }}</h1>
+    {% if user.email %}<p>{{ t("Signed in as {}", user.email) }}</p>{% endif %}
+    {% if user.email and mail_ready() and not user.verified_at %}<form method="post" action="/account/verify" class="notice still"><p>{{ t("Confirm your email to get mail about bookings and messages.") }}</p><button class="quiet small">{{ t("Send me the link") }}</button></form>{% endif %}
+    <h2>{{ t("Name") }}</h2>
+    <form method="post" action="/account/name">{{ field(form, form.data if section == "name" else user, "first_name", t("First name"), extra='required maxlength="60"') }}{{ field(form, form.data if section == "name" else user, "last_name", t("Last name"), extra='maxlength="60"') }}<button>{{ t("Save name") }}</button></form>
     {% if not user.expires_at %}
-    <h2>Password</h2>
+    <h2>{{ t("Password") }}</h2>
     <form method="post" action="/account/password">
-        <div class="field"><label for="now">Current password</label><input id="now" name="current" type="password" autocomplete="current-password" required>{% if section == "password" %}{{ error(form, "current") }}{% endif %}</div>
-        {{ field(form, {}, "password", "New password", "password", "At least 10 characters.", 'autocomplete="new-password" required minlength="10"') }}
-        <button>Change password</button>
+        <div class="field"><label for="now">{{ t("Current password") }}</label><input id="now" name="current" type="password" autocomplete="current-password" required>{% if section == "password" %}{{ error(form, "current") }}{% endif %}</div>
+        {{ field(form, {}, "password", t("New password"), "password", t("At least 10 characters."), 'autocomplete="new-password" required minlength="10"') }}
+        <button>{{ t("Change password") }}</button>
     </form>
     {% endif %}
-    <h2>Delete account</h2>
-    <p>This deletes your bookings, listings, saved places and plans. Reviews stay, without your name. It can't be undone.</p>
-    <form method="post" action="/account/delete" data-confirm="Delete your account? This can't be undone.">
-        {% if not user.expires_at %}<div class="field"><label for="gone">Current password</label><input id="gone" name="current" type="password" autocomplete="current-password" required>{% if section == "delete" %}{{ error(form, "current") }}{% endif %}</div>{% endif %}
-        <button class="danger">Delete account</button>
+    <h2>{{ t("Delete account") }}</h2>
+    <p>{{ t("This deletes your bookings, listings, messages, saved places and plans. Reviews stay, without your name. It can't be undone.") }}</p>
+    <form method="post" action="/account/delete" data-confirm="{{ t("Delete your account? This can't be undone.") }}">
+        {% if not user.expires_at %}<div class="field"><label for="gone">{{ t("Current password") }}</label><input id="gone" name="current" type="password" autocomplete="current-password" required>{% if section == "delete" %}{{ error(form, "current") }}{% endif %}</div>{% endif %}
+        <button class="danger">{{ t("Delete account") }}</button>
     </form>
 </div>
 {% endblock %}

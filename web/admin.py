@@ -22,7 +22,7 @@ def admins_only(view):
 @admins_only
 def dashboard():
     """Shows what waits for approval, and a few totals."""
-    waiting = db.rows("select" + catalog.FIELDS + catalog.SOURCE +
+    waiting = db.rows("select" + catalog.fields() + catalog.SOURCE +
                       "where p.status = 'pending' and u.expires_at is null "
                       "order by p.updated_at limit 50", {
                           "me": current_user()["id"]})
@@ -31,7 +31,8 @@ def dashboard():
         "as places, (select count(*) from users where expires_at is null) "
         "as members, (select count(*) from bookings b join users u on "
         "u.id = b.user_id where b.status = 'confirmed' and "
-        "u.expires_at is null) as bookings, (select count(*) from reviews "
+        "u.expires_at is null and u.first_name <> 'Sample') "
+        "as bookings, (select count(*) from reviews "
         "where not is_sample) as reviews")
     return render_template("admin.html", waiting=waiting, totals=totals)
 

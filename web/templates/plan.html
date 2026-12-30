@@ -1,30 +1,30 @@
 {% extends "base.html" %}
-{% block title %}Trip planner | hbnb{% endblock %}
-{% block description %}Five agents check dates, pick a place, read a travel guide and write a day-by-day schedule.{% endblock %}
+{% block title %}{{ t("Trip planner") }} | hbnb{% endblock %}
+{% block description %}{{ t("Five agents check dates, pick a place, read a travel guide and write a day-by-day schedule.") }}{% endblock %}
 {% block robots %}{% endblock %}
 {% block content %}
 {% set user = me() %}
 <div class="wrap planner">
     <div>
-        <h1>Plan a trip with five agents</h1>
-        <p>Say where, when and what you like. They work together and hand you a schedule.</p>
+        <h1>{{ t("Plan a trip with five agents") }}</h1>
+        <p>{{ t("Say where, when and what you like. They work together and hand you a schedule.") }}</p>
         <form action="/api/plan" method="post" data-planner{% if not user %} data-guest{% endif %}>
-            <div class="field"><label for="town">City</label><select id="town" name="town">{% for town in towns %}<option>{{ town }}</option>{% endfor %}</select></div>
-            <div class="pair"><div class="field"><label for="check_in">Arrive</label><input id="check_in" name="check_in" type="date" required min="{{ today }}"></div><div class="field"><label for="nights">Nights</label><input id="nights" name="nights" type="number" min="1" max="7" value="3" required></div></div>
-            <div class="pair"><div class="field"><label for="guests">Guests</label><input id="guests" name="guests" type="number" min="1" max="20" value="2" required></div><div class="field"><label for="budget">Budget in dollars, for everything</label><input id="budget" name="budget" type="number" min="50" max="100000" value="600" required></div></div>
-            <div class="field"><label for="wishes">What do you like?</label><textarea id="wishes" name="wishes" rows="3" maxlength="400" placeholder="Old streets, street food, nothing before 10"></textarea></div>
-            {% if user %}<button>Make my plan</button>{% endif %}
+            <div class="field"><label for="town">{{ t("City") }}</label><select id="town" name="town">{% for town in towns %}<option value="{{ town }}">{{ t(town) }}</option>{% endfor %}</select></div>
+            <div class="pair"><div class="field"><label for="check_in">{{ t("Arrive") }}</label><input id="check_in" name="check_in" type="date" required min="{{ today }}"></div><div class="field"><label for="nights">{{ t("Nights") }}</label><input id="nights" name="nights" type="number" min="1" max="7" value="3" required></div></div>
+            <div class="pair"><div class="field"><label for="guests">{{ t("Guests") }}</label><input id="guests" name="guests" type="number" min="1" max="20" value="2" required></div><div class="field"><label for="budget">{{ t("Budget in dollars, for everything") }}</label><input id="budget" name="budget" type="number" min="50" max="100000" value="600" required></div></div>
+            <div class="field"><label for="wishes">{{ t("What do you like?") }}</label><textarea id="wishes" name="wishes" rows="3" maxlength="400" placeholder="{{ t("Old streets, street food, nothing before 10") }}"></textarea></div>
+            {% if user %}<button>{{ t("Make my plan") }}</button>{% endif %}
             <p class="error" role="alert" hidden></p>
         </form>
-        {% if not user %}<div class="or"><p>Plans are saved to an account. A demo account takes one press.</p><form method="post" action="/demo"><input type="hidden" name="next" value="/plan"><button>Open a demo account</button></form> <a class="button quiet" href="/login?next=/plan">Sign in</a></div>{% endif %}
+        {% if not user %}<div class="or"><p>{{ t("Plans are saved to an account. A demo account takes one press.") }}</p><form method="post" action="/demo"><input type="hidden" name="next" value="/plan"><button>{{ t("Open a demo account") }}</button></form> <a class="button quiet" href="/login?next=/plan">{{ t("Sign in") }}</a></div>{% endif %}
     </div>
     <div>
         <ol class="agents" aria-live="polite">
-            {% for id, name, job in [("calendar", "Calendar agent", "Finds places that are free, and moves the dates if it must"), ("scout", "Stay scout", "Picks the places that suit you"), ("guide", "Local guide", "Picks things to do from a travel guide"), ("budget", "Budget agent", "Adds it all up"), ("coordinator", "Coordinator", "Turns it into a schedule")] %}
+            {% for id, name, job in [("calendar", t("Calendar agent"), t("Finds places that are free, and moves the dates if it must")), ("scout", t("Stay scout"), t("Picks the places that suit you")), ("guide", t("Local guide"), t("Picks things to do from a travel guide")), ("budget", t("Budget agent"), t("Adds it all up")), ("coordinator", t("Coordinator"), t("Turns it into a schedule"))] %}
             <li data-agent="{{ id }}"><img src="/art/agent-{{ id }}.svg" alt="" width="64" height="64"><div><b>{{ name }}</b><p>{{ job }}</p></div></li>
             {% endfor %}
         </ol>
-        {% if trips %}<h2>Your plans</h2><ul class="plain-list">{% for trip in trips %}<li><a href="/trips/{{ trip.id }}">{{ trip.title }}</a> <span class="hint">made {{ trip.created_at | day }}</span></li>{% endfor %}</ul>{% endif %}
+        {% if trips %}<h2>{{ t("Your plans") }}</h2><ul class="plain-list">{% for trip in trips %}<li><a href="/trips/{{ trip.id }}">{{ trip.title }}</a> <span class="hint">{{ t("made {}", trip.created_at | day) }}</span></li>{% endfor %}</ul>{% endif %}
     </div>
 </div>
 {% endblock %}

@@ -2,9 +2,10 @@
 from datetime import date, timedelta
 from flask import (Blueprint, Response, abort, jsonify, render_template,
                    request, url_for)
-from web import db
+from web import db, pay
 from web.accounts import current_user
 from web.forms import as_date, as_ids, as_number
+from web.words import english, lang, month
 
 bp = Blueprint("catalog", __name__)
 PAGE = 12
@@ -23,7 +24,8 @@ VISIBLE = ("(ru.expires_at is null or r.user_id = "
 FIELDS = """
     p.id, p.name, p.kind, p.description, p.number_rooms, p.number_bathrooms,
     p.max_guest, p.price_by_night, p.cleaning_fee, p.status, p.art,
-    p.amenity_ids, p.user_id, p.updated_at,
+    p.amenity_ids, p.user_id, p.updated_at, p.latitude, p.longitude,
+    c.latitude as city_latitude, c.longitude as city_longitude,
     c.id as city_id, c.name as city, s.name as state,
     trim(u.first_name || ' ' || u.last_name) as host,
     v.rating, v.reviews, v.only_samples,
@@ -45,6 +47,47 @@ SOURCE = """
         where r.place_id = p.id and """ + VISIBLE + """
     ) v on true
 """
+
+
+def fields():
+    """Returns the columns of a place, in Arabic where there is some."""
+    if lang() != "ar":
+        return FIELDS
+    return FIELDS.replace(
+        "p.name, ", "coalesce(p.name_ar, p.name) as name, ", 1).replace(
+        "p.description, ",
+        "coalesce(p.description_ar, p.description) as description, ", 1)
+
+
+def point(place):
+    """Returns roughly where a place is.
+
+    Without its own position, that is a spot in its area, always the same.
+    """
+    if place["latitude"] or place["longitude"]:
+        return [place["latitude"], place["longitude"]]
+    if not place["city_latitude"] and not place["city_longitude"]:
+        return None
+    number = place["id"].int
+    return [round(place["city_latitude"] + (number % 97 - 48) / 12000, 5),
+            round(place["city_longitude"] + (number % 89 - 44) / 11000, 5)]
+
+
+def on_map(places):
+    """Returns what the map needs to know about places."""
+    return [{"id": str(p["id"]), "name": p["name"], "at": point(p),
+             "price": "${:,}".format(p["price_by_night"])}
+            for p in places if point(p)]
+
+
+def card_photo(place):
+    """Returns the address of a small photo, or None."""
+    cover = place["cover"]
+    if not cover:
+        return None
+    if cover["url"]:
+        return cover["url"] + "?auto=format&fit=crop&q=70&w=160&h=120"
+    return "/photos/{}.webp".format(cover["id"])
 
 
 def my_id():
@@ -78,12 +121,13 @@ def search(filters, page=1, size=PAGE):
     where = ["p.status = 'published'"]
     values = {"me": my_id(), "size": size, "skip": (page - 1) * size}
     if filters.get("q"):
-        text = filters["q"]
+        text = english(filters["q"])
         for sign in "\\%_":
             text = text.replace(sign, "\\" + sign)
         values["q"] = "%" + text + "%"
-        where.append("concat_ws(' ', p.name, p.kind, p.description, c.name, "
-                     "s.name) ilike %(q)s")
+        where.append("concat_ws(' ', p.name, p.kind, p.description, "
+                     "p.name_ar, p.description_ar, c.name, s.name) "
+                     "ilike %(q)s")
     if filters.get("city"):
         values["city"] = filters["city"]
         where.append("p.city_id = any(%(city)s::uuid[])")
@@ -107,7 +151,7 @@ def search(filters, page=1, size=PAGE):
                      "daterange(b.check_in, b.check_out) && "
                      "daterange(%(check_in)s, %(check_out)s))")
     found = db.rows(
-        "select" + FIELDS + ", count(*) over () as total" + SOURCE +
+        "select" + fields() + ", count(*) over () as total" + SOURCE +
         "where " + " and ".join(where) + " order by " +
         SORTS[filters.get("sort", "recommended")] +
         " limit %(size)s offset %(skip)s", values)
@@ -119,7 +163,7 @@ def find(place_id):
     ids = as_ids([place_id])
     if not ids:
         return None
-    place = db.one("select" + FIELDS + SOURCE + "where p.id = %(id)s",
+    place = db.one("select" + fields() + SOURCE + "where p.id = %(id)s",
                    {"id": ids[0], "me": my_id()})
     if not place:
         return None
@@ -165,6 +209,7 @@ def months(place_id, how_many=3):
     end = first
     for _ in range(how_many):
         end = (end + timedelta(days=32)).replace(day=1)
+    pay.release_holds()
     taken = booked_nights(place_id, first, end)
     result = []
     while first < end:
@@ -175,7 +220,7 @@ def months(place_id, how_many=3):
             days.append({"date": day,
                          "free": day >= today and day not in taken})
             day += timedelta(days=1)
-        result.append({"title": "{:%B %Y}".format(first), "days": days})
+        result.append({"title": month(first), "days": days})
         first = following
     return result
 
@@ -211,7 +256,7 @@ def stays():
     arguments.pop("done", None)
     return render_template(
         "stays.html", places=places, total=total, page=page, pages=pages,
-        filters=filters, kinds=KINDS,
+        filters=filters, kinds=KINDS, spots=on_map(places),
         cities=db.rows("select c.id, c.name, s.name as state from cities c "
                        "join states s on s.id = c.state_id "
                        "order by s.name, c.name"),
@@ -227,7 +272,9 @@ def place(place_id):
     if not found:
         abort(404)
     reviews = db.rows(
-        "select r.id, r.text, r.rating, r.is_sample, r.created_at, "
+        "select r.id, " + ("coalesce(r.text_ar, r.text)" if lang() == "ar"
+                           else "r.text") + " as text, r.rating, r.is_sample, "
+        "r.created_at, "
         "ru.first_name as author from reviews r "
         "left join users ru on ru.id = r.user_id where r.place_id = %(id)s "
         "and " + VISIBLE + " order by r.is_sample, r.created_at desc, r.id "
@@ -235,6 +282,7 @@ def place(place_id):
     return render_template(
         "place.html", place=found, photos=photos_of(found["id"]),
         amenities=amenities_of(found), reviews=reviews,
+        spots=on_map([found]),
         months=months(found["id"]), filters=read_filters(request.args))
 
 
@@ -301,7 +349,8 @@ def robots():
     """Tells search engines what to leave out."""
     return Response(
         "User-agent: *\nDisallow: /account\nDisallow: /admin\n"
-        "Disallow: /bookings\nDisallow: /hosting\nDisallow: /api/\n"
+        "Disallow: /bookings\nDisallow: /hosting\n"
+        "Disallow: /messages\nDisallow: /t/\nDisallow: /api/\n"
         "Sitemap: {}\n".format(url_for("catalog.sitemap", _external=True)),
         mimetype="text/plain")
 

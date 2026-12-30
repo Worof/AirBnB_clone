@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="{{ lang() }}" dir="{{ 'rtl' if lang() == 'ar' else 'ltr' }}">
+<body style="margin:0;background:#DDEFEF;padding:32px 16px;font:17px/1.6 'Segoe UI',Tahoma,Arial,sans-serif;color:#1C2B33">
+<div style="max-width:520px;margin:0 auto;background:#fff;padding:32px;border-radius:8px">
+<p style="margin:0 0 20px;font-size:24px;font-weight:800">hbnb</p>
+<h1 style="margin:0 0 16px;font-size:24px;line-height:1.25">{{ subject }}</h1>
+{% for line in lines if line != subject ~ "." %}<p style="margin:0 0 16px">{{ line }}</p>{% endfor %}
+{% if target %}<p style="margin:24px 0"><a href="{{ target }}" style="display:inline-block;background:#0B5D57;color:#fff;padding:14px 24px;border-radius:6px;font-weight:600;text-decoration:none">{{ button }}</a></p>{% endif %}
+<p style="margin:0;font-size:14px;color:#52646D">{{ note }}</p>
+</div>
+</body>
+</html>
