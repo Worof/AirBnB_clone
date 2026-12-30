@@ -1,11 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "flask",
+  "buildCommand": "python setup_db.py",
   "regions": ["fra1"],
   "functions": {
     "app.py": {
       "maxDuration": 30,
-      "excludeFiles": "{tests/**,web_static/**,supabase/**,console.py,console.md}"
+      "excludeFiles": "{tests/**,web_static/**,database/**,setup_db.py,console.py,console.md}"
     }
   }
 }

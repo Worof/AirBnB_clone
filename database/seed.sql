@@ -1,16 +1,16 @@
 -- Demo listings, based on the project's original static pages.
--- Safe to run again: rows that already exist are left alone.
+-- Loaded once, when the tables are first created.
 
-insert into public.airbnb_users (id, first_name, last_name) values
+insert into users (id, first_name, last_name) values
     ('10000000-0000-4000-8000-000000000001', 'Demo', 'Host')
 on conflict (id) do nothing;
 
-insert into public.airbnb_states (id, name) values
+insert into states (id, name) values
     ('20000000-0000-4000-8000-000000000001', 'Lagos'),
     ('20000000-0000-4000-8000-000000000002', 'Kampala')
 on conflict (id) do nothing;
 
-insert into public.airbnb_cities (id, name, state_id) values
+insert into cities (id, name, state_id) values
     ('30000000-0000-4000-8000-000000000001', 'Yaba',
      '20000000-0000-4000-8000-000000000001'),
     ('30000000-0000-4000-8000-000000000002', 'Surulere',
@@ -21,13 +21,13 @@ insert into public.airbnb_cities (id, name, state_id) values
      '20000000-0000-4000-8000-000000000002')
 on conflict (id) do nothing;
 
-insert into public.airbnb_amenities (id, name) values
+insert into amenities (id, name) values
     ('40000000-0000-4000-8000-000000000001', 'Internet'),
     ('40000000-0000-4000-8000-000000000002', 'Kitchen'),
     ('40000000-0000-4000-8000-000000000003', 'Jacuzzi')
 on conflict (id) do nothing;
 
-insert into public.airbnb_places
+insert into places
     (id, name, user_id, city_id, description, number_rooms,
      number_bathrooms, max_guest, price_by_night, amenity_ids) values
     ('50000000-0000-4000-8000-000000000001', 'My home',

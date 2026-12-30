@@ -11,6 +11,16 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-retries 20
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,4 +28,4 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt pycodestyle
       - run: python -m unittest discover tests
-      - run: pycodestyle app.py console.py models tests
+      - run: pycodestyle app.py setup_db.py console.py models tests

@@ -8,9 +8,9 @@ with Airbnb.
 | --- | --- |
 | Command interpreter | `console.py` |
 | Models: User, State, City, Amenity, Place, Review | `models/` |
-| Storage: a JSON file or Supabase | `models/engine/` |
+| Storage: a JSON file or Postgres | `models/engine/` |
 | Website (Flask, runs on Vercel) | `app.py`, `templates/`, `public/` |
-| Database schema and demo data | `supabase/` |
+| Database tables and demo data | `database/`, `setup_db.py` |
 | The original static page exercises | `web_static/` |
 
 ## Run it locally
@@ -23,8 +23,8 @@ pip install -r requirements.txt
 python3 app.py    # the website, on http://127.0.0.1:5000
 ```
 
-Both use `file.json` in the current folder. The console alone needs no
-packages.
+Both use `file.json` in the current folder, unless `DATABASE_URL` is set. With
+the file, the console needs no packages.
 
 ## Console commands
 
@@ -43,27 +43,25 @@ More in [console.md](console.md).
 
 ## Production
 
-- **Vercel** serves `app.py` and deploys every push to `main`.
-- **Supabase** holds the data, in tables that start with `airbnb_`.
+Everything runs on Vercel, which deploys every push to `main`:
 
-To set up the database, run the files in `supabase/migrations/` in a Supabase
-project, then `supabase/seed.sql` if you want the demo listings. Put the
-project's URL and publishable key in `models/engine/public_config.py`.
+- `app.py` serves the site.
+- A Neon Postgres database, connected to the project under **Storage**, holds
+  the data. Vercel passes its address to the app as `DATABASE_URL`.
+- `setup_db.py` runs before each deployment. It creates the tables, and adds
+  the demo listings if the database is new.
 
-The site reads with the public key in `models/engine/public_config.py`. The
-database only lets that key read listings: it can't change anything, or see
-emails and passwords.
-
-To manage the live data from the console, take the **secret key** from the
-Supabase dashboard (Project Settings, API Keys) and run:
+The site only reads. To manage the live data, use the console on your computer:
 
 ```shell
-export SUPABASE_URL=https://your-project.supabase.co
-export SUPABASE_KEY=sb_secret_...
+vercel link
+vercel env pull .env.local
+set -a; source .env.local; set +a
 ./console.py
 ```
 
-Never commit the secret key. Changes show on the site within about a minute.
+`.env.local` holds the database password, so never commit it. Changes show on
+the site within about a minute.
 
 | Address | Shows |
 | --- | --- |
@@ -78,7 +76,7 @@ Never commit the secret key. Changes show on the site within about a minute.
 python3 -m unittest discover tests
 ```
 
-They use a temporary file, never your `file.json` or Supabase.
+They use a temporary file, never your `file.json` or the live database.
 
 ## Author
 

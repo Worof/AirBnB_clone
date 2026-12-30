@@ -5,8 +5,8 @@ Overview
 The console is a custom command-line interface for our Airbnb clone application,
 which serves as an administrative tool to handle data models interactively. It
 provides functionality to create, update, destroy, and manage objects, as well
-as store and persist objects to a JSON file, or to Supabase when the
-`SUPABASE_URL` and `SUPABASE_KEY` environment variables are set.
+as store and persist objects to a JSON file, or to a Postgres
+database when the `DATABASE_URL` environment variable is set.
 
 Starting the Console
 --------------------

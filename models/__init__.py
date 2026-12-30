@@ -1,9 +1,8 @@
 #!/usr/bin/python3
 """Creates the application's single `storage` object.
 
-- SUPABASE_URL and SUPABASE_KEY set: objects live in Supabase.
-- Running on Vercel without them: the public, read-only Supabase config.
-- Otherwise: objects live in a local JSON file.
+With DATABASE_URL set, objects live in that Postgres database. Without it,
+they live in a local JSON file.
 """
 import os
 from models.engine.file_storage import FileStorage
@@ -11,20 +10,13 @@ from models.engine.file_storage import FileStorage
 
 def create_storage():
     """Picks the storage engine from the environment."""
-    url = os.environ.get("SUPABASE_URL", "").strip()
-    key = os.environ.get("SUPABASE_KEY", "").strip()
-    if bool(url) != bool(key):
-        raise RuntimeError(
-            "Set both SUPABASE_URL and SUPABASE_KEY, or neither.")
-    if not url and os.environ.get("VERCEL"):
-        from models.engine.public_config import SUPABASE_URL, SUPABASE_KEY
-        url, key = SUPABASE_URL, SUPABASE_KEY
-        if not url:
-            raise RuntimeError(
-                "No database: fill in models/engine/public_config.py.")
+    url = os.environ.get("DATABASE_URL", "").strip()
     if url:
-        from models.engine.supabase_storage import SupabaseStorage
-        return SupabaseStorage(url, key)
+        from models.engine.postgres_storage import PostgresStorage
+        return PostgresStorage(url)
+    if os.environ.get("VERCEL"):
+        raise RuntimeError(
+            "DATABASE_URL is not set: connect a database to the project.")
     return FileStorage()
 
 
