@@ -55,18 +55,22 @@
 
 .popover {
 	display: none;
+	box-sizing: border-box;
+	z-index: 1;
+	margin: 0;
 	position: absolute;
 	left: 0;
 	bottom: 0;
 	transform: translateY(100%);
-	width: 79%;
+	width: 100%;
 	background-color: #FAFAFA;
 	border: 1px solid #DDDDDD;
 	border-radius: 4px;
 	padding: 30px;
 }
 
-.locations:hover > .popover, .amenities:hover > .popover {
+.locations:hover > .popover,
+.amenities:hover > .popover {
 	display: flex;
 	flex-direction: column;
 }
@@ -85,11 +89,16 @@
 	gap: 4px;
 }
 
-.popover > h2 {
+.popover h2 {
 	font-size: 16px;
 }
 
 .popover ul {
 	padding-left: 16px;
 	padding-top: 4px;
+}
+
+.filters h3,
+.filters h4 {
+	margin: 0;
 }

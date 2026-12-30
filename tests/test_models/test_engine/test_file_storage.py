@@ -4,6 +4,7 @@ Unittest classes:
     TestFileStorage_instantiation
     TestFileStorage_methods
 """
+import tests  # noqa: F401  (must come first)
 import os
 import models
 import unittest
@@ -111,7 +112,7 @@ class TestFileStorage_methods(unittest.TestCase):
         models.storage.new(rv)
         models.storage.save()
         save_text = ""
-        with open("file.json", "r") as f:
+        with open(FileStorage._FileStorage__file_path, "r") as f:
             save_text = f.read()
             self.assertIn("BaseModel." + bm.id, save_text)
             self.assertIn("User." + us.id, save_text)

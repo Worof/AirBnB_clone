@@ -38,3 +38,11 @@ class Place(BaseModel):
     latitude = 0.0
     max_guest = 0
     amenity_ids = []
+
+    def __init__(self, *args, **kwargs):
+        """Gives every place its own amenity list.
+
+        A list defined on the class would be shared by all places.
+        """
+        super().__init__(*args, **kwargs)
+        self.amenity_ids = list(self.amenity_ids)

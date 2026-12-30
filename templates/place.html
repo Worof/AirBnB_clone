@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ place.name }} | HBNB{% endblock %}
+{% block content %}
+<p><a href="/">All places</a></p>
+<div class="heading">
+    <h1>{{ place.name }}</h1>
+    <p class="price">${{ place.price_by_night }}<span> a night</span></p>
+</div>
+{% if place.location %}<p class="location">{{ place.location }}</p>{% endif %}
+{% include "_facts.html" %}
+{% if place.owner %}<p><b>Owner:</b> {{ place.owner }}</p>{% endif %}
+<p>{{ place.description }}</p>
+{% if place.amenities %}
+<h2>Amenities</h2>
+<ul>
+    {% for amenity in place.amenities %}<li>{{ amenity }}</li>{% endfor %}
+</ul>
+{% endif %}
+<h2>Reviews</h2>
+{% for review in reviews %}
+<article class="review">
+    <p><b>{{ review.author or "A guest" }}</b>, {{ review.date }}</p>
+    <p>{{ review.text }}</p>
+</article>
+{% else %}
+<p>No reviews yet.</p>
+{% endfor %}
+{% endblock %}

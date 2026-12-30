@@ -1,8 +1,12 @@
 #!/usr/bin/python3
 
+import tests  # noqa: F401  (must come first)
 import unittest
+from io import StringIO
+from unittest.mock import patch
 from models.listing import AirBnBListing
 from datetime import datetime
+
 
 class TestAirBnBListing(unittest.TestCase):
     """Test cases for the AirBnBListing class."""
@@ -20,12 +24,11 @@ class TestAirBnBListing(unittest.TestCase):
     def test_listing_display(self):
         """Test the display method of a listing."""
         listing = AirBnBListing("Test Display", "Display Description")
-        with self.assertRaises(TypeError):
-            # Assuming display method prints details and returns None
-            result = listing.display()
-            self.assertIsNone(result)
+        with patch('sys.stdout', new=StringIO()) as f:
+            self.assertIsNone(listing.display())
+        self.assertIn("Name: Test Display", f.getvalue())
+        self.assertIn(listing.id, f.getvalue())
 
-# More tests can be added here
 
 if __name__ == '__main__':
     unittest.main()

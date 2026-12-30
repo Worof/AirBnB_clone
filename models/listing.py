@@ -1,7 +1,9 @@
 #!/usr/bin/python3
-
+"""The `listing` module: a stand-alone listing, not kept in storage."""
 import uuid
 from datetime import datetime
+
+
 class AirBnBListing:
     """Represents an AirBnB listing in the AirBnB_clone project.
 
@@ -34,5 +36,7 @@ class AirBnBListing:
 
 # Example usage
 if __name__ == "__main__":
-    listing = AirBnBListing("Sunny Apartment in Downtown", "A cozy, sunny apartment perfect for your weekend getaway.")
+    listing = AirBnBListing(
+        "Sunny Apartment in Downtown",
+        "A cozy, sunny apartment perfect for your weekend getaway.")
     listing.display()

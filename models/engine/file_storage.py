@@ -1,73 +1,82 @@
 #!/usr/bin/python3
-"""
-Module: file_storage.py
+"""The `file_storage` module.
 
-Defines a `FileStorage` class.
+It defines one class, `FileStorage`, which keeps objects in a JSON file.
 """
-import os
 import json
-from models.base_model import BaseModel
-from models.user import User
-from models.state import State
-from models.city import City
-from models.review import Review
-from models.amenity import Amenity
-from models.place import Place
+import os
+import sys
+from models.engine.registry import get_classes
 
 
 class FileStorage():
-    """
-    serializes instances to a JSON file and
-    deserializes JSON file to instances
-    """
+    """Serializes objects to a JSON file and deserializes them back."""
 
     __file_path = "file.json"
     __objects = {}
+    __unreadable = {}
 
     def all(self):
-        """
-        returns the dictionary __objects
-        """
+        """Returns the dictionary of stored objects."""
         return FileStorage.__objects
 
     def new(self, obj):
-        """
-        sets in __objects the obj with key <obj class name>.id
-        """
+        """Registers `obj` under the key <class name>.<id>."""
         key = "{}.{}".format(type(obj).__name__, obj.id)
         FileStorage.__objects[key] = obj
 
+    def delete(self, obj):
+        """Removes `obj` and saves the change."""
+        key = "{}.{}".format(type(obj).__name__, obj.id)
+        if FileStorage.__objects.pop(key, None) is not None:
+            self.save()
+
     def save(self):
+        """Writes all objects to the JSON file.
+
+        The data goes to a temporary file first, so a crash half way
+        through can't leave a truncated file behind.
         """
-        serializes __objects to the JSON file (path: __file_path)
-        """
-        with open(FileStorage.__file_path, 'w') as f:
-            json.dump(
-                {k: v.to_dict() for k, v in FileStorage.__objects.items()}, f)
+        data = {k: v.to_dict() for k, v in FileStorage.__objects.items()}
+        data.update(FileStorage.__unreadable)
+        temp_path = FileStorage.__file_path + ".tmp"
+        with open(temp_path, 'w', encoding="utf-8") as f:
+            json.dump(data, f)
+        os.replace(temp_path, FileStorage.__file_path)
 
     def reload(self):
-        """
-        deserializes the JSON file to __objects only if the JSON
-        file exists; otherwise, does nothing
-        """
-        current_classes = {'BaseModel': BaseModel, 'User': User,
-                           'Amenity': Amenity, 'City': City, 'State': State,
-                           'Place': Place, 'Review': Review}
+        """Loads the objects from the JSON file, if it exists.
 
+        A damaged file is set aside rather than overwritten by the next
+        save. Records of an unknown class are kept as they are.
+        """
         if not os.path.exists(FileStorage.__file_path):
             return
 
-        with open(FileStorage.__file_path, 'r') as f:
-            deserialized = None
+        try:
+            with open(FileStorage.__file_path, 'r', encoding="utf-8") as f:
+                records = json.load(f)
+            if not isinstance(records, dict):
+                raise ValueError("not a JSON object")
+        except ValueError:
+            backup = FileStorage.__file_path + ".corrupt"
+            os.replace(FileStorage.__file_path, backup)
+            print("** {} is damaged, moved to {} **".format(
+                FileStorage.__file_path, backup), file=sys.stderr)
+            return
 
+        classes = get_classes()
+        objects, unreadable = {}, {}
+        for key, record in records.items():
             try:
-                deserialized = json.load(f)
-            except json.JSONDecodeError:
-                pass
+                objects[key] = classes[key.split('.')[0]](**record)
+            except (KeyError, TypeError, ValueError):
+                unreadable[key] = record
+                print("** skipped unreadable record {} **".format(key),
+                      file=sys.stderr)
+        FileStorage.__objects = objects
+        FileStorage.__unreadable = unreadable
 
-            if deserialized is None:
-                return
-
-            FileStorage.__objects = {
-                k: current_classes[k.split('.')[0]](**v)
-                for k, v in deserialized.items()}
+    def fetch(self):
+        """Returns the stored objects as last loaded or saved."""
+        return dict(FileStorage.__objects)

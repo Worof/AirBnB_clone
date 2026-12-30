@@ -25,21 +25,17 @@ Typical usage example:
     (hbnb) quit
     $
 """
-import re
+import ast
 import cmd
 import json
+import math
+import re
+import sys
 from models import storage
-from models.base_model import BaseModel
-from models.user import User
-from models.state import State
-from models.city import City
-from models.review import Review
-from models.amenity import Amenity
-from models.place import Place
+from models.engine.registry import StorageError, get_classes
 
-current_classes = {'BaseModel': BaseModel, 'User': User,
-                   'Amenity': Amenity, 'City': City, 'State': State,
-                   'Place': Place, 'Review': Review}
+current_classes = get_classes()
+protected_attrs = ("id", "created_at", "updated_at", "__class__")
 
 
 class HBNBCommand(cmd.Cmd):
@@ -62,37 +58,35 @@ class HBNBCommand(cmd.Cmd):
         if not line:
             return '\n'
 
-        pattern = re.compile(r"(\w+)\.(\w+)\((.*)\)")
-        match_list = pattern.findall(line)
-        if not match_list:
+        match = re.fullmatch(r"\s*(\w+)\.(\w+)\((.*)\)\s*", line)
+        if not match:
             return super().precmd(line)
 
-        match_tuple = match_list[0]
-        if not match_tuple[2]:
-            if match_tuple[1] == "count":
-                instance_objs = storage.all()
-                print(len([
-                    v for _, v in instance_objs.items()
-                    if type(v).__name__ == match_tuple[0]]))
-                return "\n"
-            return "{} {}".format(match_tuple[1], match_tuple[0])
-        else:
-            args = match_tuple[2].split(", ")
-            if len(args) == 1:
-                return "{} {} {}".format(
-                    match_tuple[1], match_tuple[0],
-                    re.sub("[\"\']", "", match_tuple[2]))
+        class_name, command, arg = match.groups()
+        parts = [command, class_name]
+        args = split_args(arg)
+        if args:
+            parts.append(unquote(args[0]))
+        if len(args) > 1:
+            if args[1].startswith("{"):
+                parts.append(args[1])
             else:
-                match_json = re.findall(r"{.*}", match_tuple[2])
-                if (match_json):
-                    return "{} {} {} {}".format(
-                        match_tuple[1], match_tuple[0],
-                        re.sub("[\"\']", "", args[0]),
-                        re.sub("\'", "\"", match_json[0]))
-                return "{} {} {} {} {}".format(
-                    match_tuple[1], match_tuple[0],
-                    re.sub("[\"\']", "", args[0]),
-                    re.sub("[\"\']", "", args[1]), args[2])
+                parts.append(unquote(args[1]))
+                parts.extend(args[2:3])
+        return " ".join(parts)
+
+    def onecmd(self, line):
+        """Runs a command, reporting storage problems without crashing.
+        """
+        try:
+            return super().onecmd(line)
+        except StorageError as error:
+            print("** {} **".format(error))
+            try:
+                storage.reload()
+            except StorageError:
+                pass
+            return False
 
     def do_help(self, arg):
         """To get help on a command, type help <topic>.
@@ -155,8 +149,16 @@ class HBNBCommand(cmd.Cmd):
             print("** no instance found **")
             return
 
-        del instance_objs[key]
-        storage.save()
+        storage.delete(req_instance)
+
+    def do_count(self, arg):
+        """Prints the number of instances of a class.
+        """
+        args = arg.split()
+        if not validate_classname(args):
+            return
+        print(len([v for v in storage.all().values()
+                   if type(v).__name__ == args[0]]))
 
     def do_all(self, arg):
         """Prints string representation of all instances.
@@ -189,27 +191,30 @@ class HBNBCommand(cmd.Cmd):
             print("** no instance found **")
             return
 
-        match_json = re.findall(r"{.*}", arg)
-        if match_json:
-            payload = None
-            try:
-                payload: dict = json.loads(match_json[0])
-            except Exception:
-                print("** invalid syntax")
+        payload = arg.split(maxsplit=2)[2:]
+        if payload and payload[0].startswith("{"):
+            changes = parse_dict(payload[0])
+            if changes is None:
+                print("** invalid syntax **")
                 return
-            for k, v in payload.items():
-                setattr(req_instance, k, v)
-            storage.save()
-            return
-        if not validate_attrs(args):
-            return
-        first_attr = re.findall(r"^[\"\'](.*?)[\"\']", args[3])
-        if first_attr:
-            setattr(req_instance, args[2], first_attr[0])
         else:
-            value_list = args[3].split()
-            setattr(req_instance, args[2], parse_str(value_list[0]))
-        storage.save()
+            if not validate_attrs(args):
+                return
+            changes = {args[2]: parse_value(args[3])}
+
+        # Check every change first, so that an update is all or nothing.
+        for name, value in changes.items():
+            if name in protected_attrs:
+                print("** {} can't be updated **".format(name))
+                return
+            try:
+                changes[name] = cast_attr(type(req_instance), name, value)
+            except (TypeError, ValueError):
+                print("** invalid value for {} **".format(name))
+                return
+        for name, value in changes.items():
+            setattr(req_instance, name, value)
+        req_instance.save()
 
 
 def validate_classname(args, check_id=False):
@@ -239,41 +244,123 @@ def validate_attrs(args):
     return True
 
 
-def is_float(x):
-    """Checks if `x` is float.
+def split_args(text):
+    """Splits on the commas that are outside quotes and brackets.
     """
-    try:
-        a = float(x)
-    except (TypeError, ValueError):
-        return False
-    else:
-        return True
+    args, current, quote, depth, escaped = [], "", "", 0, False
+    for char in text:
+        if quote:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == quote:
+                quote = ""
+        elif char in "\"'":
+            quote = char
+        elif char in "{[":
+            depth += 1
+        elif char in "}]":
+            depth -= 1
+        elif char == "," and depth == 0:
+            args.append(current.strip())
+            current = ""
+            continue
+        current += char
+    if current.strip() or args:
+        args.append(current.strip())
+    return args
 
 
-def is_int(x):
-    """Checks if `x` is int.
+def unquote(text):
+    """Removes the quotes around a word.
     """
-    try:
-        a = float(x)
-        b = int(a)
-    except (TypeError, ValueError):
-        return False
-    else:
-        return a == b
+    return text.strip("\"'")
+
+
+def parse_dict(text):
+    """Reads a JSON or Python dictionary, or returns None.
+    """
+    for parser in (json.loads, ast.literal_eval):
+        try:
+            value = parser(text)
+        except (ValueError, SyntaxError):
+            continue
+        if isinstance(value, dict) and all(
+                isinstance(k, str) and k for k in value):
+            return value
+    return None
+
+
+def parse_value(text):
+    """Reads the value given to `update`.
+
+    A quoted value ends at its closing quote and stays a string. A list
+    is read whole, and anything else ends at the first space.
+    """
+    if text[0] == "[":
+        try:
+            return json.loads(text)
+        except ValueError:
+            return text
+    quoted = re.match(r"""(["'])((?:\\.|(?!\1).)*)\1""", text)
+    if quoted:
+        return Quoted(re.sub(r"\\([\"'\\])", r"\1", quoted.group(2)))
+    return text.split()[0]
+
+
+class Quoted(str):
+    """A string that was quoted, so it must not become a number."""
+
+
+def cast_attr(cls, name, value):
+    """Casts `value` to the type that the model declares for `name`.
+
+    Raises ValueError or TypeError when the value doesn't fit. Attributes
+    that the model doesn't declare get the type they look like.
+    """
+    if name.startswith("_") or callable(getattr(cls, name, None)):
+        raise ValueError(name)
+    default = getattr(cls, name, None)
+    if isinstance(default, str):
+        if isinstance(value, (dict, list)) or value is None:
+            raise TypeError(name)
+        return str(value)
+    if isinstance(default, list):
+        if not isinstance(value, list):
+            raise TypeError(name)
+        return value
+    if isinstance(default, (int, float)):
+        number = parse_str(str(value))
+        if isinstance(number, str) or isinstance(value, bool):
+            raise ValueError(name)
+        if isinstance(default, float):
+            return float(number)
+        if number != int(number):
+            raise ValueError(name)
+        return int(number)
+    if isinstance(value, Quoted):
+        return str(value)
+    return parse_str(value) if isinstance(value, str) else value
 
 
 def parse_str(arg):
-    """Parse `arg` to an `int`, `float` or `string`.
+    """Parses `arg` to an `int`, a `float` or a `string`.
     """
-    parsed = re.sub("\"", "", arg)
-
-    if is_int(parsed):
-        return int(parsed)
-    elif is_float(parsed):
-        return float(parsed)
-    else:
+    try:
+        return int(arg)
+    except ValueError:
+        pass
+    try:
+        number = float(arg)
+    except ValueError:
         return arg
+    return number if math.isfinite(number) else arg
 
 
 if __name__ == "__main__":
+    try:
+        storage.all()
+    except StorageError as problem:
+        sys.exit("** {} **".format(problem))
     HBNBCommand().cmdloop()

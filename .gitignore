@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local console data
+file.json
+file.json.*
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+.vercel/

@@ -9,19 +9,6 @@
 	align-items: center;
 }
 
-.places-container .price_by_night {
-	min-width: 50px;
-	height: 50px;
-	border-radius: 50%;
-	color: #FF5A5F;
-	font-size: 30px;
-	border: 1px solid #FF5A5F;
-	display: flex;
-    justify-content: center;
-    align-items: center;
-	
-}
-
 .places-container .information {
 	display: flex;
 	justify-content: space-between;
@@ -37,7 +24,7 @@
 	flex-direction: column;
 	justify-content: end;
 	align-items: center;
-	background-image: url("../images/icon_group.png");
+	background-image: url("../images/icon_group.svg");
 	background-repeat: no-repeat;
 	background-position: top;
 	background-size: 40px;
@@ -48,7 +35,7 @@
 	flex-direction: column;
 	justify-content: end;
 	align-items: center;
-	background-image: url("../images/icon_bed.png");
+	background-image: url("../images/icon_bed.svg");
 	background-repeat: no-repeat;
 	background-position: top;
 	background-size: 40px;
@@ -57,7 +44,7 @@
 .places-container .information > .number_bathrooms {
 	display: flex;
 	flex-direction: column;
-	background-image: url("../images/icon_bath.png");
+	background-image: url("../images/icon_bath.svg");
 	background-repeat: no-repeat;
 	background-position: top;
 	justify-content: end;
@@ -103,4 +90,18 @@
 .places > h1 {
 	font-size: 30px;
 	text-align: left;
+}
+
+.places-container > article > .price_by_night {
+	box-sizing: border-box;
+	width: 80px;
+	height: 80px;
+	border-radius: 50%;
+	color: #FF5A5F;
+	font-size: 30px;
+	border: 1px solid #FF5A5F;
+	display: flex;
+    justify-content: center;
+    align-items: center;
+	
 }

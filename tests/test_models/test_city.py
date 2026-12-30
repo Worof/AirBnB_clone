@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Unit tests for the `city` module.
 """
+import tests  # noqa: F401  (must come first)
 import os
 import unittest
 from models.engine.file_storage import FileStorage

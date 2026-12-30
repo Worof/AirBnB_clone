@@ -46,3 +46,7 @@
 .filters > div:first-of-type {
 	border-right: 1px solid #DDDDDD;
 }
+.filters h3,
+.filters h4 {
+	margin: 0;
+}

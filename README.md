@@ -1,73 +1,85 @@
+# AirBnB clone (HBNB)
 
-# AirBnB Clone Project
+A student project that rebuilds the basics of a booking site: a command
+interpreter to manage the data, and a website that shows it. Not affiliated
+with Airbnb.
 
-## Description
+| Part | Where |
+| --- | --- |
+| Command interpreter | `console.py` |
+| Models: User, State, City, Amenity, Place, Review | `models/` |
+| Storage: a JSON file or Supabase | `models/engine/` |
+| Website (Flask, runs on Vercel) | `app.py`, `templates/`, `public/` |
+| Database schema and demo data | `supabase/` |
+| The original static page exercises | `web_static/` |
 
-This AirBnB Clone project aims to replicate the basic functionality of the AirBnB platform for educational purposes. The project is structured into several parts: the command interpreter for managing application objects, the backend logic, and the frontend that users interact with. The focus of this README is the command interpreter, which is the first step in creating the backend structure.
+## Run it locally
 
-## Command Interpreter
+Needs Python 3.10 or newer.
 
-The command interpreter in this project is designed for data management of the application's various entities such as users, places, states, cities, amenities, and reviews. It allows for creating, updating, and deleting objects and storing/retrieving them from a JSON file.
+```shell
+pip install -r requirements.txt
+./console.py      # the command interpreter
+python3 app.py    # the website, on http://127.0.0.1:5000
+```
 
-### How to Start It
+Both use `file.json` in the current folder. The console alone needs no
+packages.
 
-To start the command interpreter, navigate to the project's root directory in your terminal and run:
+## Console commands
 
-\`\`\`shell
+| Command | Same as | What it does |
+| --- | --- | --- |
+| `create User` | `User.create()` | Creates an object and prints its id |
+| `show User <id>` | `User.show("<id>")` | Prints an object |
+| `all [User]` | `User.all()` | Prints all objects, or those of a class |
+| `count User` | `User.count()` | Counts the objects of a class |
+| `update User <id> email "a@b.c"` | `User.update("<id>", "email", "a@b.c")` | Changes an attribute |
+| | `User.update("<id>", {"email": "a@b.c"})` | Changes several attributes |
+| `destroy User <id>` | `User.destroy("<id>")` | Deletes an object |
+| `quit`, `EOF` | | Leaves the console |
+
+More in [console.md](console.md).
+
+## Production
+
+- **Vercel** serves `app.py` and deploys every push to `main`.
+- **Supabase** holds the data, in tables that start with `airbnb_`.
+
+The site reads with the public key in `models/engine/public_config.py`. The
+database only lets that key read listings: it can't change anything, or see
+emails and passwords.
+
+To manage the live data from the console, take the **secret key** from the
+Supabase dashboard (Project Settings, API Keys) and run:
+
+```shell
+export SUPABASE_URL=https://zoldurynzvpdshdicqtv.supabase.co
+export SUPABASE_KEY=sb_secret_...
 ./console.py
-\`\`\`
+```
 
-This command launches the console application where you can enter command interpreter commands.
+Never commit the secret key. Changes show on the site within about a minute.
 
-### How to Use It
+To use another Supabase project, run the files in `supabase/migrations/`,
+then `supabase/seed.sql` if you want the demo listings, and update
+`public_config.py`.
 
-The command interpreter supports several commands:
+| Address | Shows |
+| --- | --- |
+| `/` | Places, filtered by city and amenity |
+| `/places/<id>` | One place and its reviews |
+| `/api/places` | The places as JSON |
+| `/api/status` | Whether the database answers |
 
-- \`quit\`: Exits the console
-- \`EOF\`: Also exits the console (End-Of-File)
-- \`create <class name>\`: Creates a new instance of a given class
-- \`show <class name> <id>\`: Shows the details of an object of a given class and id
-- \`destroy <class name> <id>\`: Deletes an object based on its class and id
-- \`all [class name]\`: Shows all objects, or all objects of a specific class
-- \`update <class name> <id> <attribute name> "<attribute value>"\`: Updates an object's attribute
+## Tests
 
-### Examples
+```shell
+python3 -m unittest discover tests
+```
 
-1. **Creating a new user:**
+They use a temporary file, never your `file.json` or Supabase.
 
-\`\`\`shell
-create User
-\`\`\`
+## Author
 
-2. **Displaying an existing user:**
-
-\`\`\`shell
-show User <user_id>
-\`\`\`
-
-3. **Deleting a user:**
-
-\`\`\`shell
-destroy User <user_id>
-\`\`\`
-
-4. **Listing all users:**
-
-\`\`\`shell
-all User
-\`\`\`
-
-5. **Updating a user's attribute:**
-
-\`\`\`shell
-update User <user_id> email "user@example.com"
-\`\`\`
-
-These examples provide a basic overview of interacting with the AirBnB clone command interpreter. Users can manage the application's data through these commands, enabling a foundational level of interaction with the backend system.
-
-## Conclusion
-
-This README provides an introduction to the command interpreter part of the AirBnB clone project. It outlines how to start the interpreter, the available commands, and examples of their use. This tool is essential for managing the application's data structures and serves as the backbone for further development of the AirBnB clone.
-
-
-
+Worof Ahmed
