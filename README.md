@@ -51,17 +51,18 @@ Everything runs on Vercel, which deploys every push to `main`:
 - `setup_db.py` runs before each deployment. It creates the tables, and adds
   the demo listings if the database is new.
 
-The site only reads. To manage the live data, use the console on your computer:
+The site only reads. To manage the live data, use the console on your computer.
+In Vercel, open **Storage**, then the database, then **Open in Neon**, and copy
+its connection string. Then run:
 
 ```shell
-vercel link
-vercel env pull .env.local
-set -a; source .env.local; set +a
+pip install -r requirements.txt
+export DATABASE_URL="postgresql://..."
 ./console.py
 ```
 
-`.env.local` holds the database password, so never commit it. Changes show on
-the site within about a minute.
+The connection string holds the database password, so never commit or share it.
+Changes show on the site within about a minute.
 
 | Address | Shows |
 | --- | --- |
