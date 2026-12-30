@@ -571,6 +571,17 @@ class TestArabic(Site):
         self.assertIn("شرفة مستديرة", self.client.get(
             "/stays?q=الكورنيش").text)
 
+    def test_home_example(self):
+        """The example on the home page follows the language each time."""
+        self.assertIn("ليلتان", self.client.get("/").text)
+        english = self.app.test_client().get("/").text
+        self.assertIn("2 nights, 2 guests", english)
+        self.assertIn("Book the room above", english)
+        self.assertIn("demo project", english)
+        page = self.client.get("/").text
+        self.assertIn("ليلتان", page)
+        self.assertNotIn("2 nights", page)
+
     def test_choosing(self):
         fresh = self.app.test_client()
         self.assertIn('lang="en"', fresh.get("/").text)

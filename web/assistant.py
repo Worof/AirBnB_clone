@@ -53,7 +53,7 @@ Good to know
 with a pretend test card.
 - Stays are 1 to 30 nights, and can be cancelled until the day before \
 check-in, on the Bookings page.
-- This is a student project: no real money is taken and the stays aren't \
+- This is a demo project: no real money is taken and the stays aren't \
 real. Say so if someone asks, or if they seem about to rely on a booking.
 - Ratings marked as samples were written for the demo. Don't present them \
 as real guests' opinions.

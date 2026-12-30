@@ -3,7 +3,7 @@
 A demo of a booking site for short stays: **https://worof-hbnb.vercel.app**
 
 It began as a school exercise with a command interpreter and a few static
-pages. This is a student project and has nothing to do with Airbnb. The stays
+pages. This is a demo project and has nothing to do with Airbnb. The stays
 are made up, no real money is taken, and reviews that were written for the demo
 are labelled "Sample review".
 

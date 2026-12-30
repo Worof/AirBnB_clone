@@ -6,7 +6,7 @@
 <section class="hero">
     <div class="wrap">
         <h1>{{ t("Every door on this street is a place to stay") }}</h1>
-        <p>{{ t("Walk along, knock on one, or search by date.") }}</p>
+        <p>{{ t("Find a short stay, book it with pretend money, and let AI agents plan the days.") }}</p>
         {{ search(filters) }}
     </div>
     <div class="street" tabindex="0" role="region" aria-label="{{ t("Places to stay, scrolls sideways") }}">
@@ -17,6 +17,34 @@
         {% endfor %}
         </ul>
     </div>
+</section>
+<section class="wrap tour">
+    <h2>{{ t("What you can do here") }}</h2>
+    <div class="lead">
+        <div>
+            <h3>{{ t("Say it, and the assistant prepares it") }}</h3>
+            <p>{{ t("Ask in English or Arabic. The assistant searches the stays, checks dates and prices, looks up the weather, and prepares the booking. You press Confirm.") }}</p>
+            <button type="button" data-ask hidden>{{ t("Ask the assistant") }}</button>
+        </div>
+        {% if example %}
+        <figure aria-label="{{ t("An example of a chat") }}">
+            <p class="mine">{{ t("Book the {} for two", example.name[0] | lower ~ example.name[1:]) }}</p>
+            <div class="offer"><b>{{ t("Book {}", example.name) }}</b><p>{{ t("{} to {}", (today + timedelta(days=30)) | day, (today + timedelta(days=32)) | day) }}</p><p>{{ 2 | count("night") }}{{ t(", ") }}{{ 2 | count("guest") }}</p><p>{{ t("${:,} in total, with ${:,} for cleaning", example.price_by_night * 2 + example.cleaning_fee, example.cleaning_fee) }}</p><span class="button">{{ t("Confirm booking") }}</span></div>
+        </figure>
+        {% endif %}
+    </div>
+    <ul class="tries">
+        {% for icon, title, text, link, address in [
+            ("map", t("Search on a map"), t("Filter by date, price and area, and see every stay with its price."), t("Browse the stays"), "/stays"),
+            ("pay", t("Book and pay, for pretend"), t("Try a card that works or one that gets declined. Cancel and the money comes back."), t("Pick a place to book"), "/stays"),
+            ("trip", t("Plan and share a trip"), t("Get a schedule from five agents, change it with a sentence, and send friends a link."), t("Plan a trip"), "/plan"),
+            ("host", t("Be a host"), t("Add a place, see what it earns, and let an agent suggest a price."), t("Open hosting"), "/hosting"),
+            ("talk", t("Write to hosts"), t("Ask before you book. When you host, AI drafts your answers."), t("Open messages"), "/messages")] %}
+        <li><img src="/art/try-{{ icon }}.svg" alt="" width="60" height="60"><div><h3>{{ title }}</h3><p>{{ text }}</p><a href="{{ address }}">{{ link }}</a></div></li>
+        {% endfor %}
+        <li><img src="/art/try-words.svg" alt="" width="60" height="60"><div><h3>{{ t("Use it in Arabic") }}</h3><p>{{ t("The whole site switches, right to left, with the listings and the reviews.") }}</p><form method="post" action="/language/{{ 'en' if lang() == 'ar' else 'ar' }}"><button class="plain">{{ t("Switch to Arabic") }}</button></form></div></li>
+    </ul>
+    {% if not me() %}<form class="start" method="post" action="/demo"><p>{{ t("A demo account opens with one press. It comes with a sample listing and a guest who wrote to you.") }}</p><button>{{ t("Try the demo") }}</button></form>{% endif %}
 </section>
 <section class="wrap">
     <h2>{{ t("Four cities so far") }}</h2>

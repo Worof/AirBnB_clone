@@ -144,6 +144,20 @@ img.none { object-fit: contain !important; padding: 16px; background: var(--sky)
 .save svg { fill: none; stroke: currentColor; stroke-width: 2; }
 .save [aria-pressed="true"] svg { fill: #D9482B; stroke: #D9482B; }
 
+.tour .lead { display: grid; grid-template-columns: 1fr minmax(0, 440px); gap: 32px 64px; align-items: center; padding: 36px 40px; background: var(--sky); border-radius: 8px; }
+.tour .lead h3 { font-size: 30px; font-weight: 700; margin-bottom: 12px; }
+.tour .lead p { font-size: 18px; }
+.tour figure { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 20px; background: #fff; border: 2px solid var(--ink); border-radius: 12px; }
+.tour figure p { font-size: 17px; margin: 0; }
+.tour .mine { align-self: flex-end; max-width: 85%; background: var(--lagoon); color: #fff; border-radius: 12px; border-end-end-radius: 2px; padding: 8px 14px; }
+.tour .offer { margin: 0; }
+.tour .offer .button { margin-top: 10px; min-height: 44px; cursor: default; }
+.tries { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 32px 40px; list-style: none; margin: 40px 0 0; padding: 0; }
+.tries li { display: flex; gap: 18px; align-items: flex-start; }
+.tries img { flex: none; }
+.tries p { margin: 0 0 6px; }
+.start { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: center; justify-content: space-between; margin-top: 40px; padding-top: 24px; border-top: 1px solid var(--line); }
+.start p { margin: 0; font-size: 18px; }
 .towns { display: grid; grid-template-columns: 1.6fr 1fr 1fr; grid-template-rows: 220px 220px; gap: 14px; }
 .towns a { position: relative; overflow: hidden; border-radius: 4px; background: var(--deep); color: #fff; text-decoration: none; }
 .towns a:first-child { grid-row: span 2; }
@@ -345,7 +359,7 @@ input[type="radio"] { width: 20px; min-height: 0; height: 20px; margin: 0; accen
 .assistant .fine { font-size: 13px; margin: 0; padding: 0 12px 10px; }
 
 @media (max-width: 900px) {
-    .split, .planner, .planner-ad .wrap { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .split, .planner, .planner-ad .wrap, .tour .lead { grid-template-columns: minmax(0, 1fr); gap: 32px; }
     .reserve { position: static; grid-row: 1; }
     .towns { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: 190px; }
     .towns a:first-child, .towns a:nth-child(2) { grid-row: auto; grid-column: auto; }
@@ -363,6 +377,8 @@ input[type="radio"] { width: 20px; min-height: 0; height: 20px; margin: 0; accen
     body { font-size: 16px; }
     .top { flex-wrap: wrap; gap: 0 18px; padding: 10px 16px 6px; }
     .brand { margin-inline-end: auto; }
+    .tour .lead { padding: 24px 18px; }
+    .tour .lead h3 { font-size: 26px; }
     .tell > div { flex-wrap: wrap; }
     .tell > div button { flex: 1; }
     .top nav { order: 3; flex: 1 1 60%; margin: 0; }

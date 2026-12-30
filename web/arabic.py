@@ -52,6 +52,51 @@ IN_BROWSER = (
 )
 
 TEXTS = {
+    "Find a short stay, book it with pretend money, and let AI agents plan "
+    "the days.":
+        "ابحث عن إقامة قصيرة، واحجزها بمال وهمي، ودع وكلاء الذكاء الاصطناعي "
+        "يخططون أيامك.",
+    "What you can do here": "ماذا يمكنك أن تفعل هنا",
+    "Say it, and the assistant prepares it": "قلها، والمساعد يجهّزها",
+    "Ask in English or Arabic. The assistant searches the stays, checks "
+    "dates and prices, looks up the weather, and prepares the booking. You "
+    "press Confirm.":
+        "اسأل بالعربية أو الإنجليزية. يبحث المساعد في الأماكن، ويراجع "
+        "المواعيد والأسعار، ويتحقّق من الطقس، ويجهّز الحجز. وأنت تضغط على "
+        "زر التأكيد.",
+    "An example of a chat": "مثال على محادثة",
+    "Book the {} for two": "احجز {} لشخصين",
+    "Search on a map": "ابحث على الخريطة",
+    "Filter by date, price and area, and see every stay with its price.":
+        "حدّد التاريخ والسعر والمنطقة، وشاهد كل مكان مع سعره.",
+    "Browse the stays": "تصفّح الأماكن",
+    "Book and pay, for pretend": "احجز وادفع بمال وهمي",
+    "Try a card that works or one that gets declined. Cancel and the money "
+    "comes back.":
+        "جرّب بطاقة تعمل أو بطاقة تُرفض. وإذا ألغيت الحجز عاد إليك المبلغ.",
+    "Pick a place to book": "اختر مكانًا لتحجزه",
+    "Plan and share a trip": "خطّط لرحلة وشاركها",
+    "Get a schedule from five agents, change it with a sentence, and send "
+    "friends a link.":
+        "احصل على برنامج من خمسة وكلاء، وغيّره بجملة، وأرسل رابطه إلى "
+        "أصدقائك.",
+    "Be a host": "كن مضيفًا",
+    "Add a place, see what it earns, and let an agent suggest a price.":
+        "أضف مكانًا، وتابع دخله، ودع وكيلًا يقترح عليك سعرًا.",
+    "Open hosting": "افتح الاستضافة",
+    "Write to hosts": "راسل المضيفين",
+    "Ask before you book. When you host, AI drafts your answers.":
+        "اسأل قبل أن تحجز. وعندما تستضيف، يكتب الذكاء الاصطناعي مسودات "
+        "ردودك.",
+    "Open messages": "افتح الرسائل",
+    "Use it in Arabic": "استخدمه بالإنجليزية",
+    "The whole site switches, right to left, with the listings and the "
+    "reviews.":
+        "يتحوّل الموقع كله إلى الإنجليزية، بما فيه الأماكن والتقييمات.",
+    "Switch to Arabic": "التبديل إلى الإنجليزية",
+    "A demo account opens with one press. It comes with a sample listing "
+    "and a guest who wrote to you.":
+        "يُفتح الحساب التجريبي بضغطة واحدة، ومعه إعلان تجريبي وضيف راسلك.",
     ", ": "، ",
     "${:,} for the stay, ${:,} left for the days":
         "${:,} للإقامة، ويبقى ${:,} للأيام",
@@ -584,9 +629,9 @@ TEXTS = {
     "plans. Reviews stay, without your name. It can't be undone.":
         "يحذف هذا حجوزاتك وإعلاناتك ورسائلك وأماكنك المحفوظة وخططك. تبقى "
         "التقييمات دون اسمك. لا يمكن التراجع عن ذلك.",
-    "This is a student project.": "هذا مشروع طلابي.",
-    "This is a student project. The stays aren't real.":
-        "هذا مشروع طلابي، والإقامات ليست حقيقية.",
+    "This is a demo project.": "هذا مشروع تجريبي.",
+    "This is a demo project. The stays aren't real.":
+        "هذا مشروع تجريبي، والإقامات ليست حقيقية.",
     "This is pretend money. The site never asks for a real card.":
         "هذا مال وهمي. لا يطلب الموقع بطاقة حقيقية أبدًا.",
     "This is your own place, so you can't book it.":
@@ -621,8 +666,6 @@ TEXTS = {
     "Use at most {} characters.": "استخدم {} حرفًا كحد أقصى.",
     "Wait a few minutes, then try again.": "انتظر بضع دقائق ثم حاول مرة أخرى.",
     "Waiting for approval": "بانتظار الموافقة",
-    "Walk along, knock on one, or search by date.":
-        "تمشَّ فيه، واطرق بابًا، أو ابحث بالتاريخ.",
     "We": "أربعاء",
     "Wednesday": "الأربعاء",
     "What do you like?": "ماذا تحب؟",

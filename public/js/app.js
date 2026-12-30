@@ -341,6 +341,10 @@ if (ask && panel) {
     });
     $$(".chip", panel).forEach((chip) => chip.addEventListener("click", () => send(chip.textContent)));
     ask.addEventListener("click", () => { toggle(true); toEnd(); box.focus(); });
+    $$("[data-ask]").forEach((button) => {
+        button.hidden = false;
+        button.addEventListener("click", () => { toggle(true); toEnd(); box.focus(); });
+    });
     $("[data-close]", panel).addEventListener("click", () => { toggle(false); ask.focus(); });
     panel.addEventListener("keydown", (event) => { if (event.key === "Escape") { toggle(false); ask.focus(); } });
     $("[data-clear]", panel).addEventListener("click", () => {

@@ -240,6 +240,8 @@ def home():
         "on true where p.status = 'published' group by s.name "
         "order by count(*) desc, s.name limit 4")
     return render_template("home.html", street=street, towns=towns,
+                           example=next((p for p in street if p["art"] ==
+                                         "bakery"), None),
                            places=everything[:6],
                            filters=read_filters(request.args))
 

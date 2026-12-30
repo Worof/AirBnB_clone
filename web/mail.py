@@ -53,7 +53,7 @@ def send(address, subject, lines, button=None, path=None):
     message["From"] = formataddr(("hbnb", os.environ.get(
         "MAIL_FROM", os.environ["SMTP_USER"]).strip()))
     target = link(path) if path else None
-    note = t("This is a student project. The stays aren't real.")
+    note = t("This is a demo project. The stays aren't real.")
     message.set_content("\n\n".join(
         lines + (["{}:\n{}".format(button, target)] if path else []) +
         [note]))

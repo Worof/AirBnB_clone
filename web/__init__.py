@@ -4,6 +4,7 @@ import uuid
 from datetime import date, timedelta
 from pathlib import Path
 import psycopg
+from jinja2 import pass_context
 from flask import Flask, g, render_template, request
 from werkzeug.exceptions import HTTPException
 from web import accounts, admin, assistant, catalog, checks, db, host, mail
@@ -34,6 +35,12 @@ MESSAGES = {
     "verify": "Look in your mail and press the button there.",
     "verified": "Your email is confirmed.",
 }
+
+
+def each_time(work):
+    """Stops Jinja from working out {{ 2 | count("night") }} only once, in
+    the language of whoever comes first."""
+    return pass_context(lambda context, *args: work(*args))
 
 
 def create_app():
@@ -68,9 +75,8 @@ def create_app():
     app.jinja_env.globals.update(
         t=words.t, lang=words.lang, mail_ready=mail.ready,
         in_browser=words.in_browser, timedelta=timedelta)
-    app.jinja_env.filters.update(
-        t=words.t, count=words.count, day=words.day, month=words.month,
-        weekday=words.weekday, short_day=words.short_day)
+    for name in ("t", "count", "day", "month", "weekday", "short_day"):
+        app.jinja_env.filters[name] = each_time(getattr(words, name))
 
     @app.template_filter("photo")
     def photo_filter(photo, width):
