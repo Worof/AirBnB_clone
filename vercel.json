@@ -8,7 +8,7 @@
   "functions": {
     "app.py": {
       "maxDuration": 180,
-      "excludeFiles": "{tests/**,web_static/**,database/**,setup_db.py,console.py,console.md}"
+      "excludeFiles": "{tests/**,docs/**,scripts/**,web_static/**,database/**,setup_db.py,console.py,console.md}"
     }
   },
   "headers": [

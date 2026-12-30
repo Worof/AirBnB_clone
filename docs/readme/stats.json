@@ -1,0 +1,17 @@
+{
+ "numbers": {
+  "automatic tests": 261,
+  "questions to check the AI": 20,
+  "texts in two languages": 580,
+  "tables, in 7 migrations": 15,
+  "Python packages": 3
+ },
+ "lines": {
+  "Website": 4436,
+  "Tests": 4087,
+  "Console and models": 959,
+  "Pages, styles, scripts": 1614,
+  "Arabic": 830,
+  "Database": 791
+ }
+}
