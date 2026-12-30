@@ -46,6 +46,10 @@ More in [console.md](console.md).
 - **Vercel** serves `app.py` and deploys every push to `main`.
 - **Supabase** holds the data, in tables that start with `airbnb_`.
 
+To set up the database, run the files in `supabase/migrations/` in a Supabase
+project, then `supabase/seed.sql` if you want the demo listings. Put the
+project's URL and publishable key in `models/engine/public_config.py`.
+
 The site reads with the public key in `models/engine/public_config.py`. The
 database only lets that key read listings: it can't change anything, or see
 emails and passwords.
@@ -54,16 +58,12 @@ To manage the live data from the console, take the **secret key** from the
 Supabase dashboard (Project Settings, API Keys) and run:
 
 ```shell
-export SUPABASE_URL=https://zoldurynzvpdshdicqtv.supabase.co
+export SUPABASE_URL=https://your-project.supabase.co
 export SUPABASE_KEY=sb_secret_...
 ./console.py
 ```
 
 Never commit the secret key. Changes show on the site within about a minute.
-
-To use another Supabase project, run the files in `supabase/migrations/`,
-then `supabase/seed.sql` if you want the demo listings, and update
-`public_config.py`.
 
 | Address | Shows |
 | --- | --- |

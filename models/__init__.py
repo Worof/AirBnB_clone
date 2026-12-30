@@ -19,6 +19,9 @@ def create_storage():
     if not url and os.environ.get("VERCEL"):
         from models.engine.public_config import SUPABASE_URL, SUPABASE_KEY
         url, key = SUPABASE_URL, SUPABASE_KEY
+        if not url:
+            raise RuntimeError(
+                "No database: fill in models/engine/public_config.py.")
     if url:
         from models.engine.supabase_storage import SupabaseStorage
         return SupabaseStorage(url, key)

@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlparse
 import models
 from models.base_model import BaseModel
 from models.city import City
-from models.engine import supabase_storage
+from models.engine import public_config, supabase_storage
 from models.engine.registry import StorageError
 from models.engine.supabase_storage import SupabaseStorage, is_secret_key
 from models.state import State
@@ -166,7 +166,13 @@ class TestStorageChoice(unittest.TestCase):
         self.assertEqual(type(self.pick()).__name__, "FileStorage")
         self.assertFalse(self.pick(
             SUPABASE_URL="http://x", SUPABASE_KEY="sb_secret_x").read_only)
-        self.assertTrue(self.pick(VERCEL="1").read_only)
+        with patch.multiple(public_config, SUPABASE_URL="http://x",
+                            SUPABASE_KEY="sb_publishable_x"):
+            self.assertTrue(self.pick(VERCEL="1").read_only)
+        with patch.multiple(public_config, SUPABASE_URL="",
+                            SUPABASE_KEY=""):
+            with self.assertRaises(RuntimeError):
+                self.pick(VERCEL="1")
         with self.assertRaises(RuntimeError):
             self.pick(SUPABASE_URL="http://x")
 
