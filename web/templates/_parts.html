@@ -1,0 +1,44 @@
+{% macro rating(place) %}
+{% if place.rating %}<span class="rating"><span aria-hidden="true">★</span> {{ place.rating }}<span class="hide"> out of 5</span>{% if place.only_samples %} <small>sample</small>{% endif %}</span>{% else %}<span class="rating"><small>No reviews yet</small></span>{% endif %}
+{% endmacro %}
+
+{% macro stars(number) %}<span class="stars" role="img" aria-label="{{ number }} out of 5">{% for i in range(5) %}<span{% if i >= number %} class="off"{% endif %}>★</span>{% endfor %}</span>{% endmacro %}
+
+{% macro picture(photo, width, sizes, eager=false) %}
+<img src="{{ photo | photo(width) }}"{% if photo.url %} srcset="{{ photo | photo(400) }} 400w, {{ photo | photo(800) }} 800w, {{ photo | photo(1400) }} 1400w" sizes="{{ sizes }}"{% endif %} alt="{{ photo.alt }}"{% if not eager %} loading="lazy"{% endif %}>
+{% endmacro %}
+
+{% macro card(place, filters=none) %}
+{% set dates = "?check_in=%s&check_out=%s&guests=%s" | format(filters.check_in, filters.check_out, filters.guests or 1) if filters and filters.check_in else "" %}
+<article class="card">
+    <a class="frame" href="/places/{{ place.id }}{{ dates }}" tabindex="-1" aria-hidden="true">
+        {% if place.cover %}{{ picture(place.cover, 800, "(max-width: 640px) 100vw, 380px") }}{% else %}<img src="/art/empty.svg" alt="" class="none">{% endif %}
+    </a>
+    <form method="post" action="/places/{{ place.id }}/save" class="save"><input type="hidden" name="back" value="/places/{{ place.id }}"><button aria-pressed="{{ 'true' if place.saved else 'false' }}" aria-label="Save {{ place.name }}"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 20.500S3.500 15 3.500 9A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8.500 2c0 6-8.500 11.500-8.500 11.500z"/></svg></button></form>
+    <h3><a href="/places/{{ place.id }}{{ dates }}">{{ place.name }}</a></h3>
+    <p>{{ place.kind }} in {{ place.city }}, {{ place.state }}</p>
+    <p class="row"><span><b>${{ "{:,}".format(place.price_by_night) }}</b> a night</span>{{ rating(place) }}</p>
+</article>
+{% endmacro %}
+
+{% macro field(form, values, name, label, type="text", hint="", extra="") %}
+<div class="field">
+    <label for="{{ name }}">{{ label }}</label>
+    {% if hint %}<p class="hint" id="{{ name }}-hint">{{ hint }}</p>{% endif %}
+    <input id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ values.get(name, '') if type != 'password' else '' }}"{% if form.errors.get(name) %} aria-invalid="true" aria-describedby="{{ name }}-error"{% elif hint %} aria-describedby="{{ name }}-hint"{% endif %} {{ extra | safe }}>
+    {{ error(form, name) }}
+</div>
+{% endmacro %}
+
+{% macro error(form, name) %}{% if form.errors.get(name) %}<p class="error" id="{{ name }}-error">{{ form.errors[name] }}</p>{% endif %}{% endmacro %}
+
+{% macro search(filters) %}
+<form class="search" action="/stays" method="get">
+    <div><label for="s-q">Where</label><input id="s-q" name="q" value="{{ filters.q }}" placeholder="City, area or word" list="towns"></div>
+    <div><label for="s-in">Check in</label><input id="s-in" type="date" name="check_in" min="{{ today }}" value="{{ filters.check_in or '' }}" data-in></div>
+    <div><label for="s-out">Check out</label><input id="s-out" type="date" name="check_out" min="{{ today }}" value="{{ filters.check_out or '' }}" data-out></div>
+    <div><label for="s-guests">Guests</label><input id="s-guests" type="number" name="guests" min="1" max="50" value="{{ filters.guests or '' }}" placeholder="1"></div>
+    <button>Search</button>
+    <datalist id="towns"><option>Alexandria<option>Cairo<option>Kampala<option>Lagos</datalist>
+</form>
+{% endmacro %}

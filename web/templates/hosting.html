@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_parts.html" import picture %}
+{% block title %}Hosting | hbnb{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+    <div class="title"><h1>Your listings</h1><a class="button" href="/hosting/new">Add a listing</a></div>
+    {% for place in listings %}
+    <article class="stub">
+        {% if place.cover %}{{ picture(place.cover, 400, "160px") }}{% else %}<img src="/art/empty.svg" alt="" class="none">{% endif %}
+        <div><h3><a href="/places/{{ place.id }}">{{ place.name }}</a></h3>
+        <p>{{ place.city }}, ${{ "{:,}".format(place.price_by_night) }} a night <span class="tag {{ place.status }}">{{ {"published": "On the site", "pending": "Waiting for approval", "paused": "Paused", "rejected": "Not approved"}[place.status] }}</span></p>
+        <div class="actions"><a class="button quiet" href="/hosting/{{ place.id }}">Edit</a>{% if place.status in ("published", "paused") %}<form method="post" action="/hosting/{{ place.id }}/pause"><button class="quiet">{{ "Pause" if place.status == "published" else "Resume" }}</button></form>{% endif %}<form method="post" action="/hosting/{{ place.id }}/delete" data-confirm="Delete this listing?"><button class="quiet danger">Delete</button></form></div></div>
+    </article>
+    {% else %}<div class="empty"><img src="/art/empty.svg" alt="" width="240" height="150"><p>List a place in a few minutes. It shows on the site once it's approved.</p></div>{% endfor %}
+    {% if guests %}
+    <h2>Guests coming</h2>
+    <div class="table"><table><thead><tr><th>Guest</th><th>Place</th><th>Dates</th><th>Guests</th><th>Total</th><th></th></tr></thead><tbody>
+    {% for b in guests %}<tr><td>{{ b.guest }}</td><td>{{ b.name }}</td><td>{{ b.check_in | day }} to {{ b.check_out | day }}</td><td>{{ b.guests }}</td><td>${{ "{:,}".format(b.total) }}</td><td>{% if b.check_in > today %}<form method="post" action="/bookings/{{ b.id }}/cancel" data-confirm="Cancel this guest's booking?"><button class="quiet danger">Cancel</button></form>{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,30 +1,62 @@
-# AirBnB clone (HBNB)
+# hbnb
 
-A student project that rebuilds the basics of a booking site: a command
-interpreter to manage the data, and a website that shows it. Not affiliated
-with Airbnb.
+A demo of a booking site for short stays: **https://worof-hbnb.vercel.app**
+
+It began as a school exercise with a command interpreter and a few static
+pages. This is a student project and has nothing to do with Airbnb. The stays
+are made up, no payment is taken, and reviews that were written for the demo
+are labelled "Sample review".
+
+## What it does
+
+- **Search** by date, guests, price, area, kind of place and amenities. Only
+  places that are free on the dates show up.
+- **Book and cancel.** The database refuses two bookings for the same night,
+  even if two people confirm in the same moment.
+- **Host.** Add listings with photos. An admin approves them before guests
+  see them.
+- **Review** a stay once it's over, and save places for later.
+- **Assistant.** A chat that searches the listings, checks dates and prices,
+  and looks things up on the web.
+- **Trip planner.** Five agents work on one schedule:
+
+| Agent | Its job | How |
+| --- | --- | --- |
+| Calendar agent | Finds what's free, and moves the dates if it must | Reads the bookings |
+| Stay scout | Picks the places that suit the wishes | Language model |
+| Local guide | Collects things to do, at the same time as the others | Language model with web search |
+| Budget agent | Adds everything up | Arithmetic |
+| Coordinator | Turns it into a daily schedule | Language model, checked by code |
+
+- **Demo accounts** open with one press, and are deleted after 24 hours.
+
+## Where things are
 
 | Part | Where |
 | --- | --- |
-| Command interpreter | `console.py` |
-| Models: User, State, City, Amenity, Place, Review | `models/` |
-| Storage: a JSON file or Postgres | `models/engine/` |
-| Website (Flask, runs on Vercel) | `app.py`, `templates/`, `public/` |
-| Database tables and demo data | `database/`, `setup_db.py` |
+| Website (Flask) | `app.py`, `web/` |
+| Styles, scripts, drawings, fonts | `public/` |
+| Database changes, run in order | `database/migrations/`, `setup_db.py` |
+| Command interpreter and its models | `console.py`, `models/` |
 | The original static page exercises | `web_static/` |
 
-## Run it locally
+## Run it on your computer
 
-Needs Python 3.10 or newer.
+Needs Python 3.10 or newer and Docker.
 
 ```shell
 pip install -r requirements.txt
-./console.py      # the command interpreter
-python3 app.py    # the website, on http://127.0.0.1:5000
+docker run -d --name hbnb -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:17
+export DATABASE_URL=postgresql://postgres:dev@localhost:5432/postgres
+python3 setup_db.py
+python3 app.py    # http://127.0.0.1:5000
 ```
 
-Both use `file.json` in the current folder, unless `DATABASE_URL` is set. With
-the file, the console needs no packages.
+The assistant and the planner need a key from Vercel's AI Gateway in
+`AI_GATEWAY_API_KEY`. Everything else works without it.
+
+The console also works alone, without a database or packages: `./console.py`
+then keeps its data in `file.json`.
 
 ## Console commands
 
@@ -43,33 +75,41 @@ More in [console.md](console.md).
 
 ## Production
 
-Everything runs on Vercel, which deploys every push to `main`:
+Vercel deploys every push to `main`. `setup_db.py` runs first and applies the
+new files in `database/migrations/`. Preview deployments share the live
+database, so they skip that step.
 
-- `app.py` serves the site.
-- A Neon Postgres database, connected to the project under **Storage**, holds
-  the data. Vercel passes its address to the app as `DATABASE_URL`.
-- `setup_db.py` runs before each deployment. It creates the tables, and adds
-  the demo listings if the database is new.
+- The database is Neon Postgres, connected under **Storage**. Vercel passes
+  its address as `DATABASE_URL`.
+- The AI models run through Vercel's AI Gateway. The project signs in by
+  itself, so there is no key. `AI_MODELS` can name other models, best first.
+- Daily limits in `web/assistant.py` and `web/planner.py` keep the AI within
+  the free credit.
 
-The site only reads. To manage the live data, use the console on your computer.
+### Manage the live data
+
 In Vercel, open **Storage**, then the database, then **Open in Neon**, and copy
-its connection string. Then run:
+its connection string. It holds the password, so never commit or share it.
 
 ```shell
-pip install -r requirements.txt
 export DATABASE_URL="postgresql://..."
 ./console.py
 ```
 
-The connection string holds the database password, so never commit or share it.
-Changes show on the site within about a minute.
+To become an admin, create an account on the site, find its id with
+`all User`, and run `update User <id> role admin`. The Admin page then shows
+the listings that wait for approval.
 
-| Address | Shows |
-| --- | --- |
-| `/` | Places, filtered by city and amenity |
-| `/places/<id>` | One place and its reviews |
-| `/api/places` | The places as JSON |
-| `/api/status` | Whether the database answers |
+## Security
+
+- Passwords are salted scrypt hashes, and only hashes of session tokens are
+  stored.
+- Every form is checked to come from this site, and a strict content security
+  policy blocks scripts from anywhere else.
+- Sign-ins, sign-ups, uploads and AI requests are limited.
+- Uploaded photos are decoded and saved again, which removes hidden data such
+  as the location.
+- The AI agents can read listings, but can't book, change or delete anything.
 
 ## Tests
 
@@ -77,8 +117,15 @@ Changes show on the site within about a minute.
 python3 -m unittest discover tests
 ```
 
-They use a temporary file, never your `file.json` or the live database.
+The tests of the website and the database need an empty, disposable database.
+**They delete everything in it.** Without one, they are skipped:
 
-## Author
+```shell
+export TEST_DATABASE_URL=postgresql://postgres:dev@localhost:5432/postgres
+```
 
-Worof Ahmed
+## Credits
+
+Made by Worof Ahmed. The photos are from Unsplash, credited on the site's
+[credits page](https://worof-hbnb.vercel.app/credits). The fonts, Gabarito and
+Atkinson Hyperlegible Next, use the SIL Open Font License.

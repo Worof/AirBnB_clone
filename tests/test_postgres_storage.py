@@ -6,7 +6,9 @@ are skipped without it.
 """
 import tests  # noqa: F401  (must come first)
 import os
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 import psycopg
 import models
@@ -29,9 +31,8 @@ class TestPostgresStorage(unittest.TestCase):
     def setUp(self):
         with psycopg.connect(URL) as connection:
             connection.execute(
-                "drop table if exists reviews, places, amenities, cities, "
-                "states, users")
-        self.assertTrue(setup_db.setup(URL))
+                "drop schema public cascade; create schema public")
+        self.assertEqual(len(setup_db.migrate(URL)), 5)
         self.storage = PostgresStorage(URL)
         change = patch.object(models, "storage", self.storage)
         change.start()
@@ -44,7 +45,7 @@ class TestPostgresStorage(unittest.TestCase):
         for key, obj in list(self.storage.all().items()):
             if key.startswith("Place."):
                 self.storage.delete(obj)
-        self.assertFalse(setup_db.setup(URL))
+        self.assertEqual(setup_db.migrate(URL), [])
         self.assertFalse(any(k.startswith("Place.") for k in self.stored()))
 
     def test_round_trip(self):
@@ -99,13 +100,29 @@ class TestPostgresStorage(unittest.TestCase):
         with self.assertRaises(StorageError):
             BaseModel().save()
 
-    def test_fetch_leaves_out_private_data(self):
-        user = User()
-        user.email, user.password, user.note = "a@b.c", "secret", "x"
-        user.save()
-        shown = self.storage.fetch()["User." + user.id]
-        self.assertEqual((shown.email, shown.password), ("", ""))
-        self.assertFalse(hasattr(shown, "note"))
+    def test_upgrade_of_the_first_version(self):
+        folder = setup_db.FOLDER
+        with psycopg.connect(URL) as connection:
+            connection.execute(
+                "drop schema public cascade; create schema public")
+            for name in ("001_tables", "002_first_listings"):
+                connection.execute(
+                    (folder / (name + ".sql")).read_text("utf-8"))
+        self.assertEqual(len(setup_db.migrate(URL)), 5)
+        self.assertEqual(len([k for k in self.stored()
+                              if k.startswith("Place.")]), 12)
+
+    def test_failed_migration_changes_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in (("1", "create table extra_table (x int)"),
+                               ("2", "nonsense")):
+                (Path(folder) / (name + ".sql")).write_text(text)
+            with patch.object(setup_db, "FOLDER", Path(folder)):
+                with self.assertRaises(psycopg.Error):
+                    setup_db.migrate(URL)
+        with psycopg.connect(URL) as connection:
+            self.assertIsNone(connection.execute(
+                "select to_regclass('extra_table')").fetchone()[0])
 
 
 class TestStorageChoice(unittest.TestCase):

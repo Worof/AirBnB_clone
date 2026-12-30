@@ -15,9 +15,11 @@ class Review(BaseModel):
 
     Attributes:
         text
+        rating: 1 to 5, or 0 for none
         user_id
         place_id
     """
     text = ""
+    rating = 0
     user_id = ""
     place_id = ""

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_parts.html" import field %}
+{% block title %}Create an account | hbnb{% endblock %}
+{% block content %}
+<div class="wrap slim">
+    <h1>Create an account</h1>
+    <form method="post"><input type="hidden" name="next" value="{{ next }}">
+        <div class="pair">{{ field(form, form.data, "first_name", "First name", extra='autocomplete="given-name" required maxlength="60"') }}{{ field(form, form.data, "last_name", "Last name (optional)", extra='autocomplete="family-name" maxlength="60"') }}</div>
+        {{ field(form, form.data, "email", "Email", "email", extra='autocomplete="email" required') }}
+        {{ field(form, form.data, "password", "Password", "password", "At least 10 characters. Don't reuse one from another site.", 'autocomplete="new-password" required minlength="10"') }}
+        <button>Create account</button>
+    </form>
+    <p class="hint">Your email is only used to sign in. The site doesn't send mail, so a forgotten password can't be reset. You can delete the account at any time.</p>
+    <p>Have an account? <a href="/login{% if next %}?next={{ next | urlencode }}{% endif %}">Sign in</a></p>
+</div>
+{% endblock %}

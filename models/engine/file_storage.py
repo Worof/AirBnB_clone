@@ -76,7 +76,3 @@ class FileStorage():
                       file=sys.stderr)
         FileStorage.__objects = objects
         FileStorage.__unreadable = unreadable
-
-    def fetch(self):
-        """Returns the stored objects as last loaded or saved."""
-        return dict(FileStorage.__objects)

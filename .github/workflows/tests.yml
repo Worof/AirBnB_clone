@@ -28,4 +28,4 @@ jobs:
           python-version: "3.13"
       - run: pip install -r requirements.txt pycodestyle
       - run: python -m unittest discover tests
-      - run: pycodestyle app.py setup_db.py console.py models tests
+      - run: pycodestyle app.py setup_db.py console.py models web tests

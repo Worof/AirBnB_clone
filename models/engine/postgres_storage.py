@@ -14,19 +14,21 @@ from models.engine.registry import StorageError, get_classes
 
 # In foreign-key order: a row's parents are always written before it.
 TABLES = {
-    "User": ("users", ("email", "password", "first_name", "last_name")),
+    "User": ("users", ("email", "password", "first_name", "last_name",
+                       "role")),
     "State": ("states", ("name",)),
     "City": ("cities", ("name", "state_id")),
     "Amenity": ("amenities", ("name",)),
     "Place": ("places",
               ("name", "user_id", "city_id", "description",
                "number_rooms", "number_bathrooms", "max_guest",
-               "price_by_night", "latitude", "longitude", "amenity_ids")),
-    "Review": ("reviews", ("text", "user_id", "place_id")),
+               "price_by_night", "cleaning_fee", "kind", "status",
+               "latitude", "longitude", "amenity_ids")),
+    "Review": ("reviews", ("text", "rating", "user_id", "place_id")),
 }
 REFERENCES = ("state_id", "city_id", "user_id", "place_id")
+NULL_WHEN_EMPTY = REFERENCES + ("rating",)
 COMMON = ("id", "created_at", "updated_at")
-PRIVATE = ("email", "password", "extra")
 
 
 def to_row(obj):
@@ -40,7 +42,7 @@ def to_row(obj):
     }
     for column in columns:
         value = getattr(obj, column)
-        if column in REFERENCES and not value:
+        if column in NULL_WHEN_EMPTY and not value:
             value = None
         # Copied, so that a later change to the list is noticed.
         row[column] = list(value) if isinstance(value, list) else value
@@ -140,27 +142,19 @@ class PostgresStorage():
 
     def reload(self):
         """Replaces the objects with what is in the database now."""
-        objects = self.__read(private=True)
+        objects = self.__read()
         self.__objects = objects
         self.__saved = {k: to_row(v) for k, v in objects.items()}
         self.__loaded = True
 
-    def fetch(self):
-        """Returns what is in the database now, for the website.
-
-        Emails, passwords and undeclared attributes are not even read.
-        """
-        return self.__read(private=False)
-
-    def __read(self, private):
+    def __read(self):
         """Reads every object from the database."""
         classes = get_classes()
 
         def read(connection):
             objects = {}
             for name, (table, columns) in TABLES.items():
-                columns = [c for c in COMMON + columns + ("extra",)
-                           if private or c not in PRIVATE]
+                columns = COMMON + columns + ("extra",)
                 rows = connection.execute(sql.SQL(
                     "select {} from {} order by created_at, id").format(
                         sql.SQL(", ").join(map(sql.Identifier, columns)),

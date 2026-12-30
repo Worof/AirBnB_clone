@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% from "_parts.html" import picture %}
+{% block title %}Admin | hbnb{% endblock %}
+{% block content %}
+<div class="wrap narrow"><h1>Admin</h1>
+<p>{{ totals.places | count("place") }} on the site, {{ totals.members | count("member") }}, {{ totals.bookings | count("booking") }}, {{ totals.reviews | count("guest review") }}.</p>
+<h2>Waiting for approval</h2>
+{% for place in waiting %}<article class="stub">{% if place.cover %}{{ picture(place.cover, 400, "160px") }}{% endif %}<div><h3><a href="/places/{{ place.id }}">{{ place.name }}</a></h3><p>{{ place.kind }} in {{ place.city }}, from {{ place.host }}</p><p>{{ place.description | truncate(240) }}</p><div class="actions"><form method="post" action="/admin/places/{{ place.id }}/approve"><button>Approve</button></form><form method="post" action="/admin/places/{{ place.id }}/reject"><button class="quiet danger">Reject</button></form></div></div></article>{% else %}<p>Nothing is waiting.</p>{% endfor %}</div>
+{% endblock %}

@@ -20,6 +20,9 @@ class Place(BaseModel):
         description
         number_bathrooms
         price_by_night
+        cleaning_fee
+        kind: Apartment, House, ...
+        status: published, pending, paused or rejected
         number_rooms
         longitude
         latitude
@@ -33,6 +36,9 @@ class Place(BaseModel):
     description = ""
     number_bathrooms = 0
     price_by_night = 0
+    cleaning_fee = 0
+    kind = "Apartment"
+    status = "published"
     number_rooms = 0
     longitude = 0.0
     latitude = 0.0

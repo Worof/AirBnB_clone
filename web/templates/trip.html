@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ trip.title }} | hbnb{% endblock %}
+{% block content %}
+{% set best = plan.options[0] %}
+<div class="wrap trip">
+    <div class="title"><div><h1>{{ trip.title }}</h1><p>{{ start | day }} to {{ end | day }}, {{ plan.guests | count("guest") }}</p></div>
+        <div class="actions"><a class="button quiet" href="/trips/{{ trip.id }}.ics">Add to calendar</a><form method="post" action="/trips/{{ trip.id }}/delete" data-confirm="Delete this plan?"><button class="quiet danger">Delete</button></form></div></div>
+    {% if plan.moved %}<p class="notice still">Nothing was free on the dates you asked for, so the calendar agent moved the trip a little.</p>{% endif %}
+    <h2>Where to stay</h2>
+    <div class="options">
+    {% for o in plan.options %}
+        <article class="option">
+            {% if o.photo %}<img src="{{ o.photo.replace('w=160&h=120', 'w=600&h=360') }}" alt="" loading="lazy">{% endif %}
+            <h3><a href="/places/{{ o.id }}">{{ o.name }}</a></h3>
+            {% if o.reason %}<p>{{ o.reason }}</p>{% endif %}
+            <p><b>${{ "{:,}".format(o.price.total) }}</b> for the stay, {% if o.left >= 0 %}${{ "{:,}".format(o.left) }} left for the days{% else %}${{ "{:,}".format(-o.left) }} over budget{% endif %}</p>
+            {% if o.free %}<a class="button{% if not loop.first %} quiet{% endif %}" href="/places/{{ o.id }}/book?check_in={{ plan.check_in }}&amp;check_out={{ plan.check_out }}&amp;guests={{ plan.guests }}">Book this stay</a>{% else %}<p class="hint">No longer free on these dates.</p>{% endif %}
+        </article>
+    {% endfor %}
+    </div>
+    <h2>Day by day</h2>
+    {% if plan.days | selectattr("parts") | list %}
+    <ol class="days">
+    {% for day in plan.days %}
+        <li><h3>{{ day.day.strftime("%A") }} <small>{{ day.day | day }}</small></h3>{% if day.title %}<p class="theme">{{ day.title }}</p>{% endif %}
+            {% if day.parts %}<dl>{% for part in day.parts %}<div class="{{ part.time | lower }}"><dt>{{ part.time }}</dt><dd><b>{% if part.url %}<a href="{{ part.url }}" rel="noopener nofollow" target="_blank">{{ part.name }}</a>{% else %}{{ part.name }}{% endif %}</b>{% if part.area %}, {{ part.area }}{% endif %}<br>{{ part.about }}{% if part.tip %} {{ part.tip }}{% endif %}<br><span class="hint">{{ "About $%s a person" | format(part.cost) if part.cost else "Free or not listed" }}</span></dd></div>{% endfor %}</dl>{% else %}<p>A free day.</p>{% endif %}</li>
+    {% endfor %}
+    </ol>
+    <dl class="sums"><div><dt>{{ best.name }}</dt><dd>${{ "{:,}".format(best.price.total) }}</dd></div><div><dt>Things to do, estimated for {{ plan.guests | count("guest") }}</dt><dd>${{ "{:,}".format(plan.spending) }}</dd></div><div class="total"><dt>Together, out of ${{ "{:,}".format(plan.budget) }}</dt><dd>${{ "{:,}".format(best.price.total + plan.spending) }}</dd></div></dl>
+    <p class="hint">The ideas and costs come from a web search by AI. Check opening hours and prices before you go.</p>
+    {% else %}<p>The local guide couldn't find ideas this time, so the days are open. <a href="/plan">Make another plan</a> to try again.</p>{% endif %}
+</div>
+{% endblock %}

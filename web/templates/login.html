@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in | hbnb{% endblock %}
+{% block content %}
+<div class="wrap slim">
+    <h1>Sign in</h1>
+    {% if error %}<p class="error box" role="alert">{{ error }}</p>{% endif %}
+    <form method="post"><input type="hidden" name="next" value="{{ next }}">
+        <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" required value="{{ request.form.get('email', '') }}"></div>
+        <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required></div>
+        <button>Sign in</button>
+    </form>
+    <p>New here? <a href="/signup{% if next %}?next={{ next | urlencode }}{% endif %}">Create an account</a></p>
+    <div class="or"><h2>Just looking?</h2><p>Open a private demo account. There's nothing to fill in, and it's deleted after 24 hours.</p><form method="post" action="/demo"><input type="hidden" name="next" value="{{ next }}"><button class="quiet">Open a demo account</button></form></div>
+</div>
+{% endblock %}

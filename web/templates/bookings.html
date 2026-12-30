@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_parts.html" import picture %}
+{% block title %}Bookings | hbnb{% endblock %}
+{% block content %}
+<div class="wrap narrow">
+    <h1>Bookings</h1>
+    {% if not any %}<div class="empty"><img src="/art/empty.svg" alt="" width="240" height="150"><p>You haven't booked anything yet.</p><a class="button" href="/stays">Find a place</a></div>{% endif %}
+    {% for title, list in groups if list %}
+    <h2>{{ title }}</h2>
+    {% for b in list %}
+    <article class="stub">
+        {% if b.cover %}{{ picture(b.cover, 400, "160px") }}{% endif %}
+        <div>
+            <h3><a href="/places/{{ b.place_id }}">{{ b.name }}</a></h3>
+            <p>{{ b.check_in | day }} to {{ b.check_out | day }}<br>{{ b.guests | count("guest") }}, ${{ "{:,}".format(b.total) }} in total</p>
+            {% if b.status == "confirmed" %}<div class="actions">
+                {% if b.check_out > today %}<a class="button quiet" href="/bookings/{{ b.id }}.ics">Add to calendar</a>{% endif %}
+                {% if b.check_in > today %}<form method="post" action="/bookings/{{ b.id }}/cancel" data-confirm="Cancel this booking?"><button class="quiet danger">Cancel booking</button></form>{% endif %}
+                {% if b.check_out <= today and not b.review_id %}<a class="button" href="/bookings/{{ b.id }}/review">Write a review</a>{% endif %}
+                {% if b.review_id %}<span class="hint">Reviewed</span>{% endif %}
+            </div>{% endif %}
+        </div>
+    </article>
+    {% endfor %}
+    {% endfor %}
+</div>
+{% endblock %}

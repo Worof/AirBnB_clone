@@ -35,11 +35,13 @@ class User(BaseModel):
         password: only ever held as a salted hash
         first_name
         last_name
+        role: member or admin
     """
     email = ""
     password = ""
     first_name = ""
     last_name = ""
+    role = "member"
 
     def __setattr__(self, name, value):
         """Hashes passwords on the way in, so none is stored readable."""

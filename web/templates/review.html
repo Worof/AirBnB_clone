@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% from "_parts.html" import error %}
+{% block title %}Write a review | hbnb{% endblock %}
+{% block content %}
+<form class="wrap slim" method="post">
+    <h1>How was {{ booking.name }}?</h1>
+    <fieldset class="rate"><legend>Your rating</legend>{% for n in range(5, 0, -1) %}<input type="radio" name="rating" id="r{{ n }}" value="{{ n }}"{% if form.data.get("rating") == n | string %} checked{% endif %} required><label for="r{{ n }}"><span class="hide">{{ n }} out of 5</span><span aria-hidden="true">★</span></label>{% endfor %}</fieldset>
+    {{ error(form, "rating") }}
+    <div class="field"><label for="text">Your review</label><p class="hint">What should the next guest know?</p><textarea id="text" name="text" rows="6" maxlength="1500" required>{{ form.data.get("text", "") }}</textarea>{{ error(form, "text") }}</div>
+    <button>Publish review</button>
+    {% if me().expires_at %}<p class="hint">Reviews from demo accounts are only shown to you.</p>{% endif %}
+</form>
+{% endblock %}
