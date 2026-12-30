@@ -10,6 +10,9 @@ GEMINI_MODELS and AI_MODELS can name other models, best one first.
 import json
 import logging
 import os
+import queue
+import threading
+import time
 import urllib.error
 import urllib.request
 from flask import has_request_context, request
@@ -34,6 +37,12 @@ WEB_SEARCH = {"type": "vercel:parallel_search", "config": {"mode": "fast"}}
 log = logging.getLogger(__name__)
 
 
+# Seconds: before another model joins in, before giving up, and how long a
+# model that was too busy or too slow is left alone.
+WAIT, LIMIT, REST = 2.5, 40, 300
+_resting = {}
+
+
 class AIError(Exception):
     """Raised when no model gave an answer."""
 
@@ -53,43 +62,93 @@ def key():
     return services
 
 
-def stream(services, messages, tools=None, longest=1200, timeout=60):
-    """Asks the models in order until one answers.
+def stream(services, messages, tools=None, longest=1200, quick=False):
+    """Yields the answer of whichever model is first to give one.
 
-    Yields pieces of text as they arrive, then the complete message as a
-    dictionary with `content` and `tool_calls`.
+    The models are asked in order. One that fails is followed by the next at
+    once, and one that stays silent gets company after WAIT seconds. `quick`
+    starts with the lightest model. Yields pieces of text as they arrive,
+    then the complete message as a dictionary with `content` and
+    `tool_calls`.
     """
-    failed = []
-    for address, secret, model in [(a, s, m) for a, s, names in
-                                   services or [] for m in names]:
-        body = {"model": model, "messages": messages, "stream": True,
-                "max_tokens": longest}
-        usable = tools or []
-        if address == GEMINI_URL:
-            # Its thinking counts too, and it can't run the gateway's search.
-            body.update(max_tokens=longest + 3000, reasoning_effort="low")
-            usable = [t for t in usable if t is not WEB_SEARCH]
-        if usable:
-            body["tools"] = usable
-        started = False
+    line_up = []
+    for address, secret, names in services or []:
+        for model in reversed(names) if quick else names:
+            line_up.append((address, secret, model))
+    # Models that were just too busy go last.
+    line_up.sort(key=lambda one: _resting.get(one[2], 0) > time.monotonic())
+    news, failed, asked, running = queue.Queue(), [], [], 0
+    winner, began = None, time.monotonic()
+    while True:
+        if winner is None and len(asked) < len(line_up) and (
+                not running or time.monotonic() - asked[-1] >= WAIT):
+            threading.Thread(target=_ask_one, daemon=True, args=(
+                news, len(asked), line_up[len(asked)], messages, tools,
+                longest)).start()
+            asked.append(time.monotonic())
+            running += 1
+        if not running or \
+                winner is None and time.monotonic() - began > LIMIT:
+            break
         try:
-            for piece in _read(address, secret, body, timeout):
-                started = started or isinstance(piece, str)
-                yield piece
-            return
-        except (OSError, ValueError, KeyError) as error:
-            detail = str(error)
-            if isinstance(error, urllib.error.HTTPError):
-                detail += " " + error.read(400).decode("utf-8", "replace")
-            log.warning("Model %s failed: %s", model, detail)
-            failed.append(model)
-            if started:
+            number, piece = news.get(
+                timeout=20 if winner is not None else 0.1)
+        except queue.Empty:
+            if winner is not None:
                 break
+            continue
+        model = line_up[number][2]
+        if isinstance(piece, Exception):
+            running -= 1
+            failed.append(model)
+            if winner == number:
+                break
+        elif winner in (None, number):
+            if winner is None:
+                winner = number
+                log.info("%s answered after %.1f s", model,
+                         time.monotonic() - began)
+                for late in range(number):
+                    _resting.setdefault(line_up[late][2], 0)
+                    _resting[line_up[late][2]] = time.monotonic() + REST
+            if piece:
+                yield piece
+            if isinstance(piece, dict):
+                return
     raise AIError("no answer from " + (", ".join(failed) or "any model"))
 
 
+def _ask_one(news, number, one, messages, tools, longest):
+    """Asks one model, on a thread of its own, and passes on its answer."""
+    address, secret, model = one
+    body = {"model": model, "messages": messages, "stream": True,
+            "max_tokens": longest}
+    usable = tools or []
+    if address == GEMINI_URL:
+        # Its thinking counts too, and it can't run the gateway's search.
+        body.update(max_tokens=longest + 3000, reasoning_effort="low")
+        usable = [t for t in usable if t is not WEB_SEARCH]
+    if usable:
+        body["tools"] = usable
+    try:
+        for piece in _read(address, secret, body, LIMIT):
+            news.put((number, piece))
+    except Exception as error:
+        detail = str(error)
+        if isinstance(error, urllib.error.HTTPError):
+            detail += " " + error.read(400).decode("utf-8", "replace")
+            if error.code in (403, 429, 503):
+                _resting[model] = time.monotonic() + REST
+        log.warning("Model %s failed: %s", model, " ".join(detail.split()))
+        news.put((number, error))
+
+
 def _read(address, secret, body, timeout):
-    """Reads one model's answer from the event stream."""
+    """Reads one model's answer from the event stream.
+
+    Yields its text in pieces, empty ones while it prepares tool calls, and
+    the complete message at the end.
+    """
     call = urllib.request.Request(
         address, data=json.dumps(body).encode(), method="POST", headers={
             "Authorization": "Bearer " + secret,
@@ -113,6 +172,7 @@ def _read(address, secret, body, timeout):
                     yield delta["content"]
                 for part in delta.get("tool_calls") or []:
                     _add_part(calls, part)
+                    yield ""
     if not content and not calls:
         raise ValueError("empty answer")
     for call in calls:

@@ -10,9 +10,10 @@ import json
 import os
 import re
 import threading
+import time
 import unittest
 from datetime import date, timedelta
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest.mock import patch
 import psycopg
 from PIL import Image
@@ -443,7 +444,8 @@ class TestAI(Site):
     def setUp(self):
         super().setUp()
         FakeModel.calls = []
-        server = HTTPServer(("127.0.0.1", 0), FakeModel)
+        ai._resting.clear()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), FakeModel)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
@@ -498,13 +500,30 @@ class TestAI(Site):
 
     def test_second_model_and_failure(self):
         FakeModel.script = lambda body: (
-            (429, []) if body["model"] == "first"
+            (429, []) if body["model"] == "second"
             else (200, [{"content": "Hi"}]))
         self.assertIn({"text": "Hi"}, self.chat())
         FakeModel.script = lambda body: (500, [])
         self.assertIn("can't answer", self.chat()[-1]["error"])
         with patch.object(ai, "key", return_value=None):
             self.assertIn("error", self.chat()[-1])
+
+    def test_a_slow_model_is_overtaken(self):
+        def script(body):
+            if body["model"] == "second":
+                time.sleep(1.5)
+                return 200, [{"content": "Late"}]
+            return 200, [{"content": "Quick"}]
+
+        FakeModel.script = script
+        with patch.object(ai, "WAIT", 0.2):
+            began = time.monotonic()
+            self.assertIn({"text": "Quick"}, self.chat())
+            self.assertLess(time.monotonic() - began, 1.2)
+            # It isn't asked again straight away.
+            FakeModel.calls.clear()
+            self.chat()
+        self.assertEqual([c["model"] for c in FakeModel.calls], ["first"])
 
     def test_limits(self):
         FakeModel.script = lambda body: (200, [{"content": "Hi"}])

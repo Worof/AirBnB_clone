@@ -283,7 +283,7 @@ def answer(messages, secret):
             message = None
             yield ai.line(status="Thinking")
             tools = TOOLS if turn < ROUNDS - 1 else None
-            for piece in ai.stream(secret, messages, tools):
+            for piece in ai.stream(secret, messages, tools, quick=True):
                 if isinstance(piece, str):
                     text += piece
                     yield ai.line(text=piece)
